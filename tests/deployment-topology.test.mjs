@@ -142,7 +142,7 @@ test("AFRA runs only the website and its isolated database dependencies", () => 
   assert.deepEqual(Object.keys(migrate.networks), ["database"]);
   assert.deepEqual(Object.keys(web.networks).sort(), ["database", "ingress"]);
 
-  assert.match(db.image, /^sha256:[a-f0-9]{64}$/);
+  assert.equal(db.image, "docker.io/library/postgres:16.16-alpine@sha256:a21b89cba8b1d2fde2c32d6bf5b50d540ab370ac05e93dfc63ad36a8893341ae");
   assert.equal(migrate.image, db.image);
   for (const service of [db, migrate, web]) {
     assert.equal(service.platform, "linux/amd64");

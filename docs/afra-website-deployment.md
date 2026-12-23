@@ -19,90 +19,21 @@ backups are intentionally deferred because this installation currently contains
 no critical production data. Reassess backup and restore before accepting real
 waitlist data.
 
-## Build and stage the release
+## Check out the approved release on AFRA
 
-On a connected, trusted build machine, use a clean checkout of the reviewed
-commit at the tip of `main`. Review the example's public URL, privacy address
-and any approved social links before building. Use the same public settings on
-AFRA. Next.js embeds these settings during the build.
-
-```bash
-set -euo pipefail
-test "$(git branch --show-current)" = main
-test -z "$(git status --porcelain)"
-export AROMAN_BUILD_REVISION="$(git rev-parse --verify HEAD)"
-revision="$AROMAN_BUILD_REVISION"
-
-compose=(docker compose --env-file .env.afra.example -f compose.afra.yaml)
-"${compose[@]}" config --quiet
-pg_source=docker.io/library/postgres:16.16-alpine@sha256:a21b89cba8b1d2fde2c32d6bf5b50d540ab370ac05e93dfc63ad36a8893341ae
-pg_id=$("${compose[@]}" config --images db)
-[[ "$pg_id" =~ ^sha256:[0-9a-f]{64}$ ]]
-docker pull --platform linux/amd64 "$pg_source"
-test "$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_source")" = "$pg_id linux/amd64"
-
-"${compose[@]}" build web
-web_image="aroman-coming-soon:$revision"
-test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{.Os}}/{{.Architecture}}' "$web_image")" = "$revision linux/amd64"
-
-umask 077
-mkdir -p "$HOME/aroman-releases/$revision"
-release_dir="$HOME/aroman-releases/$revision"
-git bundle create "$release_dir/source.bundle" refs/heads/main
-test "$(git bundle list-heads "$release_dir/source.bundle" refs/heads/main)" = "$revision refs/heads/main"
-docker image save --platform linux/amd64 "$web_image" "$pg_source" | gzip > "$release_dir/images.tar.gz"
-docker image inspect --format '{{.Id}}' "$web_image" > "$release_dir/web-image-id"
-(cd "$release_dir" && sha256sum source.bundle images.tar.gz web-image-id > SHA256SUMS && sha256sum SHA256SUMS)
-```
-
-The first AFRA proposal retained the legacy host's 16.14 compatibility
-baseline. The security review selects PostgreSQL 16.16, the current supported
-16.x minor as of December 23, 2026.
-The source reference above selects the Docker Official Image's Linux amd64
-**registry manifest** for Alpine 3.25. Docker verifies that digest when
-pulling. The manifest declares a separate **image configuration digest**,
-which Docker exposes as the local image ID. Both Compose services pin that ID.
-After offline loading, Docker can run the exact image by ID even if the archive
-has lost the registry digest reference. Review future PostgreSQL minor updates
-against the upstream security releases.
-[PostgreSQL versioning policy](https://www.postgresql.org/support/versioning/),
-[PostgreSQL 16.16 release notes](https://www.postgresql.org/docs/release/16.16/),
-[Docker Official Image source](https://github.com/docker-library/postgres/blob/5f4fd2610c1a678ef1bc7ec2962e39f32d895387/16/alpine3.25/Dockerfile)
-
-Transfer all four files through the approved authenticated delivery channel to
-`/root/aroman-releases/<full SHA>/`. Obtain the approved full Git SHA and the
-printed SHA-256 of `SHA256SUMS` from the trusted builder over an authenticated
-channel. Keep the last known-good release directory and image available for
-rollback. The directory stores delivery artifacts only.
-Compose always runs from the permanent Git checkout.
-
-## Initialize AFRA configuration once
-
-Create a new root-only directory. The script block refuses to overwrite an
-existing AFRA directory with credentials. Docker must be rootful without UID
-remapping for the numeric ownership below. Compose binds file-backed secrets
-with their host ownership. PostgreSQL's Alpine image uses UID/GID 70 and the
-web image uses UID/GID 1000.
-
-First import and check out the approved release on AFRA.
+Fetch the reviewed commit into the permanent Git checkout. For an offline
+release, first verify and stage the artifacts in the
+[offline fallback](#offline-image-transfer-fallback).
 
 ```bash
 set -euo pipefail
 read -r -p 'Approved full release Git SHA: ' revision
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
-read -r -p 'Trusted SHA-256 of SHA256SUMS: ' expected_checksums_hash
-[[ "$expected_checksums_hash" =~ ^[0-9a-f]{64}$ ]]
-release_dir="/root/aroman-releases/$revision"
-(
-  cd "$release_dir"
-  printf '%s  SHA256SUMS\n' "$expected_checksums_hash" | sha256sum --check
-  sha256sum --check --strict SHA256SUMS
-)
-
 cd /root/dev/aroman/coming-soon-page
 test -z "$(git status --porcelain)"
-git fetch "$release_dir/source.bundle" refs/heads/main
-test "$(git rev-parse FETCH_HEAD)" = "$revision"
+git fetch "${AFRA_SOURCE_BUNDLE:-origin}" refs/heads/main
+unset AFRA_SOURCE_BUNDLE
+git merge-base --is-ancestor "$revision" FETCH_HEAD
 release_branch="afra-release-$revision"
 if ! git show-ref --verify --quiet "refs/heads/$release_branch"; then
   git branch "$release_branch" "$revision"
@@ -114,20 +45,18 @@ test "$(git rev-parse HEAD)" = "$revision"
 # The non-root PostgreSQL and migration users read these bind-mounted files.
 chmod 0755 db/migrations db/production db/production/create-roles.sh
 chmod 0644 db/migrations/*.sql db/production/create-roles.sql db/production/grant-runtime-privileges.sql
-
-export AROMAN_BUILD_REVISION="$revision"
-pg_id=$(docker compose --env-file .env.afra.example -f compose.afra.yaml config --images db)
-[[ "$pg_id" =~ ^sha256:[0-9a-f]{64}$ ]]
-docker image load --input "$release_dir/images.tar.gz"
-test "$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_id")" = "$pg_id linux/amd64"
-web_image="aroman-coming-soon:$revision"
-test "$(docker image inspect --format '{{.Id}}' "$web_image")" = "$(cat "$release_dir/web-image-id")"
-test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{.Os}}/{{.Architecture}}' "$web_image")" = "$revision linux/amd64"
 ```
 
-The import sets permissions on the mounted database source files even when
-Git inherits a restrictive umask. The checkout under `/root` and the separate
-secret directory retain their host access controls.
+These permissions let the containers read the mounted database source files
+even when Git inherits a restrictive umask.
+
+## Initialize AFRA configuration once
+
+Create a new root-only directory. The script block refuses to overwrite an
+existing AFRA directory with credentials. Docker must be rootful without UID
+remapping for the numeric ownership below. Compose binds file-backed secrets
+with their host ownership. PostgreSQL's Alpine image uses UID/GID 70 and the
+web image uses UID/GID 1000.
 
 Run the following only for the first installation. The parent stays
 `root:root` and mode `0700` so host users with matching UIDs or GIDs
@@ -193,21 +122,52 @@ the supplied host baseline. Apply any required Nginx changes through the
 existing vhost configuration, then run `nginx -t && systemctl reload nginx`.
 Keep the site definitions and TLS material in place.
 
+## Pull PostgreSQL and build the web image on AFRA
+
+Use the approved checkout and review the public URL, privacy address and
+social links in `/etc/aroman/afra/website.env`. Next.js embeds these settings
+during the build. Pull the pinned PostgreSQL manifest explicitly so Compose
+can keep automatic pulls disabled at startup.
+
+```bash
+set -euo pipefail
+cd /root/dev/aroman/coming-soon-page
+export AROMAN_BUILD_REVISION="$(git rev-parse --verify HEAD)"
+compose=(docker compose --project-name aroman-afra --env-file /etc/aroman/afra/website.env -f compose.afra.yaml)
+"${compose[@]}" config --quiet
+pg_image=$("${compose[@]}" config --images db)
+docker image pull --platform linux/amd64 "$pg_image"
+"${compose[@]}" build web
+```
+
+Both database services select the Docker Official Image's Linux amd64
+PostgreSQL 16.16 registry manifest for Alpine 3.25. Docker verifies the
+pinned digest on pull. Local image IDs can differ between image stores, so
+verify the PostgreSQL image by its exact digest-qualified reference.
+[PostgreSQL 16.16 release notes](https://www.postgresql.org/docs/release/16.16/),
+[Docker Official Image source](https://github.com/docker-library/postgres/blob/5f4fd2610c1a678ef1bc7ec2962e39f32d895387/16/alpine3.25/Dockerfile),
+[Docker containerd image store](https://docs.docker.com/engine/storage/containerd/)
+
 ## Start and verify the site
 
-Use this block after the import step above for each authorized release.
-The commands use the checked-out Git SHA and a fixed loopback port.
+Use this block after the direct build or offline import for each authorized
+release. The commands use the checked-out Git SHA and a fixed loopback port.
 Leave the previous site's project and volumes alone. Confirm port 3027 is
 available on first install. For updates, `stop web` and `rm -f migrate`
 ensure the web stays down until the migration for the selected checkout
 succeeds.
 
 ```bash
+set -euo pipefail
 cd /root/dev/aroman/coming-soon-page
 export AROMAN_BUILD_REVISION="$(git rev-parse --verify HEAD)" AFRA_WEB_PORT=3027
 compose=(docker compose --project-name aroman-afra --env-file /etc/aroman/afra/website.env -f compose.afra.yaml)
 "${compose[@]}" config --quiet
 test "$("${compose[@]}" config --services | sort | paste -sd ' ' -)" = "db migrate web"
+pg_image=$("${compose[@]}" config --images db)
+test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$pg_image")" = linux/amd64
+web_image="aroman-coming-soon:$AROMAN_BUILD_REVISION"
+test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{.Os}}/{{.Architecture}}' "$web_image")" = "$AROMAN_BUILD_REVISION linux/amd64"
 "${compose[@]}" stop web
 "${compose[@]}" rm -f migrate
 "${compose[@]}" up -d --wait --wait-timeout 180 --pull never --no-build
@@ -249,6 +209,67 @@ test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/js
   --data '{}' https://aroman.ir/api/waitlist)" = 400
 ```
 
+## Offline image transfer fallback
+
+If AFRA cannot pull or build directly, stage the reviewed tip of `main` on a
+trusted, connected builder with the Docker containerd image store. Use the same
+public settings as AFRA. The export tag keeps the PostgreSQL manifest under
+its original repository name in the archive so AFRA's containerd image store
+can resolve the pinned digest after loading.
+
+```bash
+set -euo pipefail
+test "$(git branch --show-current)" = main
+test -z "$(git status --porcelain)"
+export AROMAN_BUILD_REVISION="$(git rev-parse --verify HEAD)"
+revision="$AROMAN_BUILD_REVISION"
+compose=(docker compose --env-file .env.afra.example -f compose.afra.yaml)
+"${compose[@]}" config --quiet
+pg_image=$("${compose[@]}" config --images db)
+pg_export_tag="${pg_image%@*}-afra-offline-${pg_image##*:}"
+docker image pull --platform linux/amd64 "$pg_image"
+docker image tag "$pg_image" "$pg_export_tag"
+"${compose[@]}" build web
+web_image="aroman-coming-soon:$revision"
+test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{.Os}}/{{.Architecture}}' "$web_image")" = "$revision linux/amd64"
+
+umask 077
+release_dir="$HOME/aroman-releases/$revision"
+mkdir -p "$release_dir"
+git bundle create "$release_dir/source.bundle" refs/heads/main
+test "$(git bundle list-heads "$release_dir/source.bundle" refs/heads/main)" = "$revision refs/heads/main"
+docker image save --platform linux/amd64 "$web_image" "$pg_export_tag" | gzip > "$release_dir/images.tar.gz"
+(cd "$release_dir" && sha256sum source.bundle images.tar.gz > SHA256SUMS && sha256sum SHA256SUMS)
+```
+
+Transfer the three files through the approved authenticated delivery channel
+to `/root/aroman-releases/<full SHA>/`. Obtain the approved Git SHA and the
+printed SHA-256 of `SHA256SUMS` from the trusted builder over an authenticated
+channel. On AFRA, verify the artifacts and load the images.
+
+```bash
+set -euo pipefail
+read -r -p 'Approved full release Git SHA: ' revision
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+read -r -p 'Trusted SHA-256 of SHA256SUMS: ' expected_checksums_hash
+[[ "$expected_checksums_hash" =~ ^[0-9a-f]{64}$ ]]
+release_dir="/root/aroman-releases/$revision"
+(
+  cd "$release_dir"
+  printf '%s  SHA256SUMS\n' "$expected_checksums_hash" | sha256sum --check
+  sha256sum --check --strict SHA256SUMS
+)
+docker image load --input "$release_dir/images.tar.gz"
+export AFRA_SOURCE_BUNDLE="$release_dir/source.bundle"
+```
+
+In the same shell, follow the checkout and startup steps using the same
+approved SHA, skipping the direct pull and build. The startup checks require
+the pinned PostgreSQL reference to resolve locally and the web image's
+revision to match. If the image store lost the digest reference during
+transfer, explicitly pull that exact reference or regenerate the archive on
+a containerd-backed builder before starting.
+
 ## Rollback
 
 For first-install rollback, take down only the AFRA website project using the
@@ -259,13 +280,13 @@ checkout and secret files for diagnosis and retry.
 "${compose[@]}" down
 ```
 
-To return to a previous release of this stack, run the import and verification
-block with the previously approved SHA and its retained artifacts, then run the
-start and verification block. Use a release that supports the current database
-schema and pins an approved PostgreSQL image. A pre-release pin to 16.14 is
-outside the rollback set. Rollback preserves the volume and requires a schema
-compatible release. If none is available, keep the website stopped until a fix
-is ready.
+To return to a previous release of this stack, check out the previously
+approved SHA and prepare its images directly or from its retained offline
+artifacts. Then run the startup and verification block. Use a release that
+supports the current database schema and pins an approved PostgreSQL image.
+A pre-release pin to 16.14 is outside the rollback set. Rollback preserves the
+volume and requires a schema-compatible release. If none is available, keep
+the website stopped until a fix is ready.
 The old host-managed stack is outside this rollback path.
 
 ## Retire the legacy host Compose overrides
