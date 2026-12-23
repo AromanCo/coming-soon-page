@@ -1,5 +1,7 @@
 # AROMAN coming-soon website
 
+AFRA website deployment uses [the Git-managed AFRA runbook](docs/afra-website-deployment.md). The earlier two-VPS handoff below records the previous topology.
+
 A mobile-first Persian landing page for AROMAN, built with Next.js, React, Tailwind CSS, TypeScript, and PostgreSQL.
 
 ## Deployment architecture and launch roadmap

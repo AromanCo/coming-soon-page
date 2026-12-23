@@ -53,9 +53,9 @@ none is silently introduced here.
 ## Files and configuration
 
 - `compose.prod.yaml`: production-only network and service topology.
+- `compose.prod.services.yaml`: shared web, migration and PostgreSQL definitions.
 - `compose.prod.local.yaml`: loopback HTTP override for local simulation.
-- `docs/afra-postgres-image-safety.md`: Afra's four-file Compose order and
-  fail-closed PostgreSQL image preflight.
+- [AFRA website runbook](afra-website-deployment.md): separate Nginx deployment.
 - `deploy/caddy/Caddyfile`: HTTPS proxy and canonical IP policy.
 - `.env.production.example`: non-secret settings template.
 - `deploy/secrets/README.md`: secret file contract.

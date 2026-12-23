@@ -1,5 +1,7 @@
 # Afra PostgreSQL deployment preflight
 
+This preflight documents the legacy, host-managed AFRA stack. For the clean website installation, use the [Git-managed AFRA runbook](afra-website-deployment.md).
+
 Afra's AROMAN deployment composes these four files in this order:
 
 1. `compose.yaml` — base application and PostgreSQL services.

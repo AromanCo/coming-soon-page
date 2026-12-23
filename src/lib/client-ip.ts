@@ -14,7 +14,7 @@ function validIpAddress(value: string | null) {
 export function getClientNetworkIdentity(request: Request) {
   const mode = process.env.CLIENT_IP_MODE;
 
-  if (mode === "caddy") {
+  if (mode === "caddy" || mode === "nginx") {
     return validIpAddress(request.headers.get(CANONICAL_CLIENT_IP_HEADER));
   }
 

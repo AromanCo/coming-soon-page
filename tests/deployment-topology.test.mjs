@@ -129,3 +129,48 @@ test("workers never receive privileged database identities and roles are an expl
   assert.ok(roleSetup.services["bot-db-roles"]);
   assert.equal(roleSetup.services["bale-bot"], undefined);
 });
+
+test("AFRA runs only the website and its isolated database dependencies", () => {
+  const rendered = config(["compose.afra.yaml"]);
+  const { db, migrate, web } = rendered.services;
+
+  assert.deepEqual(Object.keys(rendered.services).sort(), ["db", "migrate", "web"]);
+  assert.deepEqual(Object.keys(rendered.volumes), ["postgres_data"]);
+  assert.deepEqual(Object.keys(rendered.networks).sort(), ["database", "ingress"]);
+  assert.equal(rendered.networks.database.internal, true);
+  assert.deepEqual(Object.keys(db.networks), ["database"]);
+  assert.deepEqual(Object.keys(migrate.networks), ["database"]);
+  assert.deepEqual(Object.keys(web.networks).sort(), ["database", "ingress"]);
+
+  assert.match(db.image, /^sha256:[a-f0-9]{64}$/);
+  assert.equal(migrate.image, db.image);
+  for (const service of [db, migrate, web]) {
+    assert.equal(service.platform, "linux/amd64");
+    assert.equal(service.pull_policy, "never");
+    assert.deepEqual(service.security_opt, ["no-new-privileges:true"]);
+    assert.deepEqual(service.logging, { driver: "local", options: { "max-size": "10m", "max-file": "5" } });
+  }
+  assert.equal(db.ports, undefined);
+  assert.equal(migrate.ports, undefined);
+  assert.match(db.healthcheck.test[1], /pg_isready -h 127\.0\.0\.1/);
+  assert.equal(migrate.depends_on.db.condition, "service_healthy");
+  assert.equal(migrate.user, "70:70");
+  assert.deepEqual(migrate.cap_drop, ["ALL"]);
+  assert.equal(migrate.cap_add, undefined);
+
+  assert.equal(web.image, `aroman-coming-soon:${composeEnv.AROMAN_BUILD_REVISION}`);
+  assert.equal(web.build.args.AROMAN_BUILD_REVISION, composeEnv.AROMAN_BUILD_REVISION);
+  assert.equal(web.depends_on.migrate.condition, "service_completed_successfully");
+  assert.equal(web.environment.CLIENT_IP_MODE, "nginx");
+  assert.equal(web.environment.ALLOW_INSECURE_CLIENT_IP_HEADERS, "false");
+  assert.equal(web.environment.DATABASE_USE_LEAST_PRIVILEGE_FUNCTIONS, "true");
+  assert.equal(web.read_only, true);
+  assert.equal(web.user, "1000:1000");
+  assert.deepEqual(web.cap_drop, ["ALL"]);
+  assert.deepEqual(web.secrets.map(({ source }) => source).sort(), ["db_app_password", "waitlist_hash_secret"]);
+  assert.equal(web.ports.length, 1);
+  const { host_ip, published, target, protocol } = web.ports[0];
+  assert.deepEqual({ host_ip, published, target, protocol }, {
+    host_ip: "127.0.0.1", published: "3027", target: 3000, protocol: "tcp",
+  });
+});

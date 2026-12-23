@@ -1,0 +1,33 @@
+# Merge into each existing AROMAN HTTPS server that proxies the website.
+# Keep the existing certificates, listeners and HTTP/HTTPS redirects.
+server_tokens off;
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'" always;
+add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-Port $server_port;
+proxy_set_header X-Aroman-Client-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header Forwarded "";
+proxy_connect_timeout 3s;
+proxy_read_timeout 15s;
+
+location ~* ^/api/waitlist(?:/|$) {
+    client_max_body_size 4k;
+    client_body_timeout 10s;
+    access_log off;
+    return 503;
+}
+
+location / {
+    proxy_pass http://127.0.0.1:3027;
+}

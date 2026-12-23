@@ -1,0 +1,64 @@
+name: aroman-afra
+
+# linux/amd64 image ID for Docker Official postgres:16.14-alpine.
+# Registry manifest: sha256:7a396fd264a2067788b6551122b50f162bf6136312c7fc9d74381cb92c648382
+# The image ID remains resolvable after an offline docker save/load.
+x-postgres-image: &postgres-image sha256:de3a4eab8fdfa507ea92aac488b916b08089e515db49b055fe71dfa271ba3a28
+
+services:
+  db:
+    extends:
+      file: compose.prod.services.yaml
+      service: db
+    image: *postgres-image
+    platform: linux/amd64
+    pull_policy: never
+    healthcheck:
+      # The image's initialization server accepts only Unix socket connections.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+
+  migrate:
+    extends:
+      file: compose.prod.services.yaml
+      service: migrate
+    image: *postgres-image
+    platform: linux/amd64
+    pull_policy: never
+    user: "70:70"
+    cap_add: !reset []
+
+  web:
+    extends:
+      file: compose.prod.services.yaml
+      service: web
+    image: aroman-coming-soon:${AROMAN_BUILD_REVISION:?Set AROMAN_BUILD_REVISION to the full source Git SHA}
+    platform: linux/amd64
+    pull_policy: never
+    user: "1000:1000"
+    environment:
+      CLIENT_IP_MODE: nginx
+    ports:
+      - target: 3000
+        published: "${AFRA_WEB_PORT:-3027}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+
+secrets:
+  db_admin_password:
+    file: ${AROMAN_SECRETS_DIR:-/etc/aroman/afra/secrets}/db_admin_password
+  db_migration_password:
+    file: ${AROMAN_SECRETS_DIR:-/etc/aroman/afra/secrets}/db_migration_password
+  db_app_password:
+    file: ${AROMAN_SECRETS_DIR:-/etc/aroman/afra/secrets}/db_app_password
+  waitlist_hash_secret:
+    file: ${AROMAN_SECRETS_DIR:-/etc/aroman/afra/secrets}/waitlist_hash_secret
+
+volumes:
+  postgres_data:
+
+networks:
+  ingress:
+    driver: bridge
+  database:
+    driver: bridge
+    internal: true
