@@ -1,7 +1,15 @@
 # AFRA website deployment
 
-Run the AFRA commands as root on Ubuntu 24.04 amd64, using Docker Compose
-v5.8.1 and the existing Nginx vhosts for `aroman.ir` and `www.aroman.ir`.
+Run the AFRA commands as root on Ubuntu 24.04 amd64 with the existing Nginx
+vhosts for `aroman.ir` and `www.aroman.ir`. Use Docker Engine and CLI 28.0
+or newer (API 1.48 or newer) on the builder and AFRA, and Docker Compose
+v5.8.1. Check with `docker version` and `docker compose version`.
+Platform-specific archive export needs API 1.48. Engines before 28.0 can
+expose localhost-published ports to other hosts on the same layer-2 segment.
+[Docker Engine API matrix](https://docs.docker.com/reference/api/engine/#api-version-matrix),
+[Docker image save](https://docs.docker.com/reference/cli/docker/image/save/),
+[Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
+
 The Git checkout is `/root/dev/aroman/coming-soon-page`. The Compose project
 is `aroman-afra`. It owns one PostgreSQL volume and three services, with
 Next.js listening on host loopback port 3027 and PostgreSQL on an internal
@@ -25,39 +33,47 @@ test -z "$(git status --porcelain)"
 export AROMAN_BUILD_REVISION="$(git rev-parse --verify HEAD)"
 revision="$AROMAN_BUILD_REVISION"
 
-# Official PostgreSQL amd64 manifest and the immutable local image ID it declares.
-pg_source=postgres:16.14-alpine@sha256:7a396fd264a2067788b6551122b50f162bf6136312c7fc9d74381cb92c648382
-pg_id=sha256:de3a4eab8fdfa507ea92aac488b916b08089e515db49b055fe71dfa271ba3a28
+compose=(docker compose --env-file .env.afra.example -f compose.afra.yaml)
+"${compose[@]}" config --quiet
+pg_source=docker.io/library/postgres:16.16-alpine@sha256:a21b89cba8b1d2fde2c32d6bf5b50d540ab370ac05e93dfc63ad36a8893341ae
+pg_id=$("${compose[@]}" config --images db)
+[[ "$pg_id" =~ ^sha256:[0-9a-f]{64}$ ]]
 docker pull --platform linux/amd64 "$pg_source"
 test "$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_source")" = "$pg_id linux/amd64"
 
-compose=(docker compose --env-file .env.afra.example -f compose.afra.yaml)
-"${compose[@]}" config --quiet
 "${compose[@]}" build web
 web_image="aroman-coming-soon:$revision"
-test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$web_image")" = "$revision"
+test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{.Os}}/{{.Architecture}}' "$web_image")" = "$revision linux/amd64"
 
 umask 077
 mkdir -p "$HOME/aroman-releases/$revision"
 release_dir="$HOME/aroman-releases/$revision"
 git bundle create "$release_dir/source.bundle" refs/heads/main
+test "$(git bundle list-heads "$release_dir/source.bundle" refs/heads/main)" = "$revision refs/heads/main"
 docker image save --platform linux/amd64 "$web_image" "$pg_source" | gzip > "$release_dir/images.tar.gz"
 docker image inspect --format '{{.Id}}' "$web_image" > "$release_dir/web-image-id"
-(cd "$release_dir" && sha256sum source.bundle images.tar.gz web-image-id > SHA256SUMS)
+(cd "$release_dir" && sha256sum source.bundle images.tar.gz web-image-id > SHA256SUMS && sha256sum SHA256SUMS)
 ```
 
-This uses the repository's existing offline Docker archive and checksum delivery
-pattern, with a Git bundle for the matching source. The PostgreSQL source digest
-is the official 16.14 amd64 manifest. The local image ID pins the image config
-and root filesystem identities and works after `docker load` even if the
-registry digest reference is absent. Both database services use that exact ID.
-Review PostgreSQL minor updates separately before production data is collected.
-[PostgreSQL versioning policy](https://www.postgresql.org/support/versioning/)
+The first AFRA proposal retained the legacy host's 16.14 compatibility
+baseline. The security review selects PostgreSQL 16.16, the current supported
+16.x minor as of December 23, 2026.
+The source reference above selects the Docker Official Image's Linux amd64
+**registry manifest** for Alpine 3.25. Docker verifies that digest when
+pulling. The manifest declares a separate **image configuration digest**,
+which Docker exposes as the local image ID. Both Compose services pin that ID.
+After offline loading, Docker can run the exact image by ID even if the archive
+has lost the registry digest reference. Review future PostgreSQL minor updates
+against the upstream security releases.
+[PostgreSQL versioning policy](https://www.postgresql.org/support/versioning/),
+[PostgreSQL 16.16 release notes](https://www.postgresql.org/docs/release/16.16/),
+[Docker Official Image source](https://github.com/docker-library/postgres/blob/5f4fd2610c1a678ef1bc7ec2962e39f32d895387/16/alpine3.25/Dockerfile)
 
 Transfer all four files through the approved authenticated delivery channel to
-`/root/aroman-releases/<full SHA>/`. Obtain the expected full Git SHA and archive
-checksums from the trusted builder. Keep the last known-good release directory
-and image available for rollback. The directory stores delivery artifacts only.
+`/root/aroman-releases/<full SHA>/`. Obtain the approved full Git SHA and the
+printed SHA-256 of `SHA256SUMS` from the trusted builder over an authenticated
+channel. Keep the last known-good release directory and image available for
+rollback. The directory stores delivery artifacts only.
 Compose always runs from the permanent Git checkout.
 
 ## Initialize AFRA configuration once
@@ -74,8 +90,14 @@ First import and check out the approved release on AFRA.
 set -euo pipefail
 read -r -p 'Approved full release Git SHA: ' revision
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+read -r -p 'Trusted SHA-256 of SHA256SUMS: ' expected_checksums_hash
+[[ "$expected_checksums_hash" =~ ^[0-9a-f]{64}$ ]]
 release_dir="/root/aroman-releases/$revision"
-(cd "$release_dir" && sha256sum --check SHA256SUMS)
+(
+  cd "$release_dir"
+  printf '%s  SHA256SUMS\n' "$expected_checksums_hash" | sha256sum --check
+  sha256sum --check --strict SHA256SUMS
+)
 
 cd /root/dev/aroman/coming-soon-page
 test -z "$(git status --porcelain)"
@@ -89,13 +111,23 @@ test "$(git rev-parse "$release_branch")" = "$revision"
 git switch "$release_branch"
 test "$(git rev-parse HEAD)" = "$revision"
 
+# The non-root PostgreSQL and migration users read these bind-mounted files.
+chmod 0755 db/migrations db/production db/production/create-roles.sh
+chmod 0644 db/migrations/*.sql db/production/create-roles.sql db/production/grant-runtime-privileges.sql
+
+export AROMAN_BUILD_REVISION="$revision"
+pg_id=$(docker compose --env-file .env.afra.example -f compose.afra.yaml config --images db)
+[[ "$pg_id" =~ ^sha256:[0-9a-f]{64}$ ]]
 docker image load --input "$release_dir/images.tar.gz"
-pg_id=sha256:de3a4eab8fdfa507ea92aac488b916b08089e515db49b055fe71dfa271ba3a28
 test "$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_id")" = "$pg_id linux/amd64"
 web_image="aroman-coming-soon:$revision"
 test "$(docker image inspect --format '{{.Id}}' "$web_image")" = "$(cat "$release_dir/web-image-id")"
 test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{.Os}}/{{.Architecture}}' "$web_image")" = "$revision linux/amd64"
 ```
+
+The import sets permissions on the mounted database source files even when
+Git inherits a restrictive umask. The checkout under `/root` and the separate
+secret directory retain their host access controls.
 
 Run the following only for the first installation. The parent stays
 `root:root` and mode `0700` so host users with matching UIDs or GIDs
@@ -143,6 +175,15 @@ loopback and keep unrelated containers off its Docker networks. Local
 processes that can reach the origin are inside this trust boundary.
 [Nginx proxy module](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header),
 [Nginx headers module](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header)
+
+Use the default NAT bridge gateway mode and keep Docker direct routing disabled
+for this stack. A daemon with `allow-direct-routing`, trusted bridge
+interfaces, or routed gateway mode can make a container port reachable by
+its container IP despite a loopback host mapping. Verify from a separate
+network peer that TCP 3027 on AFRA's non-loopback addresses and TCP 3000 on
+the web container address are unreachable. Verify from AFRA that Nginx can
+reach `127.0.0.1:3027`.
+[Docker direct routing and gateway modes](https://docs.docker.com/engine/network/port-publishing/#direct-routing)
 
 Retain the existing waitlist HTTP 503 gate, including normalized and
 trailing-slash paths. The example uses a regex location for those paths.
@@ -221,8 +262,10 @@ checkout and secret files for diagnosis and retry.
 To return to a previous release of this stack, run the import and verification
 block with the previously approved SHA and its retained artifacts, then run the
 start and verification block. Use a release that supports the current database
-schema. This procedure preserves the volume and cannot undo migrations. If no
-compatible release is available, keep the website stopped until a fix is ready.
+schema and pins an approved PostgreSQL image. A pre-release pin to 16.14 is
+outside the rollback set. Rollback preserves the volume and requires a schema
+compatible release. If none is available, keep the website stopped until a fix
+is ready.
 The old host-managed stack is outside this rollback path.
 
 ## Retire the legacy host Compose overrides
