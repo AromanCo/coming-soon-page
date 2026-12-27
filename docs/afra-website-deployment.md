@@ -115,9 +115,8 @@ reach `127.0.0.1:3027`.
 [Docker direct routing and gateway modes](https://docs.docker.com/engine/network/port-publishing/#direct-routing)
 
 The `/mini/` location is the Mini App. It repeats every security header, because
-a nested `add_header` drops the inherited ones, but lets Telegram's and Bale's
-web clients frame the page and Bale's script run. Put it in every HTTPS server
-that proxies the website, before `location /`, and never widen the policy of the
+a nested `add_header` drops the inherited ones, but lets Telegram's web client
+frame the page. Put it in every HTTPS server that proxies the website, before `location /`, and never widen the policy of the
 rest of the site for it.
 
 Retain the existing waitlist HTTP 503 gate, including normalized and

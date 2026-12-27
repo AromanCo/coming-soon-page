@@ -256,6 +256,9 @@ stack with separate image/container selection. Check `docker compose ls` and
 | NEXT_PUBLIC_INSTAGRAM_URL | Optional | Replaces the official Instagram address in `social-links.tsx`; hidden when invalid |
 | NEXT_PUBLIC_TELEGRAM_URL | Optional | Replaces the official Telegram address in `social-links.tsx`; hidden when invalid |
 | NEXT_PUBLIC_LINKEDIN_URL | Optional | Official HTTPS LinkedIn URL; hidden when empty or invalid |
+| NEXT_PUBLIC_TELEGRAM_BOT | Telegram bot | Username of the bot; empty keeps everything that needs it off |
+| TELEGRAM_WEB_APP_KEY | Telegram bot | Checks what Telegram signs; made from the bot token, but cannot control the bot |
+| BOT_API_KEY | Telegram bot | Shared with the bot, which runs on another server, for `/api/bot/*` |
 | NEXT_PUBLIC_PRIVACY_EMAIL | Production | Public address for data access/deletion requests |
 | WEB_PORT | Docker | Configurable host port mapped to container port 3000 |
 | POSTGRES_USER | Docker | PostgreSQL role initialized by the database container |
@@ -357,6 +360,8 @@ src/components/studio/   Every screen, the bottle's stage, toasts and controls
 src/lib/bottle/          Colours, painter (in a worker), light, label and card picture
 src/lib/perfume/         Notes, words, browser storage, codes and database access
 src/lib/scent-quiz/      The seven-question quiz: data, result and session
+src/lib/mini-app/        Speaks to Telegram from inside the Mini App
+src/lib/telegram/        Checks Telegram's signatures and answers the bot
 src/lib/scent-quest/     The first quiz; only the Telegram and Bale bots use it
 src/lib/waitlist.ts      PostgreSQL pool and anti-abuse logic
 db/migrations/           Idempotent database schema

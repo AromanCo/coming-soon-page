@@ -16,34 +16,52 @@ and profit sharing are deliberately absent.
 | `/c/[code]` | What a friend sees. Not indexed. |
 | `/c/[code]/picture` | Only the card's picture, to download. A Mini App sends people here. Not indexed. |
 | `/privacy` | What is stored, in the site and in the bots. |
-| `/mini/telegram`, `/mini/bale` | The same screens inside Telegram and Bale. Not indexed. |
+| `/mini/telegram` | The same screens inside Telegram. Not indexed. |
 | `/scent-quest` | Redirects to `/quiz`. `/scent-quest/result/[slug]` still opens results shared from the first quiz. |
 
 ## The Mini App
 
-A bot in Telegram or Bale opens `/mini/telegram` or `/mini/bale`. Every screen of
-the site also lives under these two addresses, so there is one quiz, one bottle
-and one database. The bots themselves are in the private `aroman-bots` repository.
+The AROMAN bot in Telegram opens `/mini/telegram`. Every screen of the site also
+lives under this address, so there is one quiz, one bottle and one database. The
+bot itself is in the private `aroman-bots` repository.
 
-`src/lib/mini-app` speaks to the messenger: full height, colours, its back button,
-sharing to a chat, and links that have to leave it. `navigation.tsx` keeps a
-visitor under the address they came in by. Opened in an ordinary browser, these
-addresses behave like the site.
+`src/lib/mini-app/telegram.ts` speaks to Telegram: full height, colours, its back
+button, small taps in the hand, sharing to a chat, and links that have to leave
+it. It uses Telegram's [web events](https://core.telegram.org/api/web-events)
+directly, without the script on `telegram.org`, which many people in Iran cannot
+load. `navigation.tsx` keeps a visitor under the address they came in by. Opened
+in an ordinary browser, the address behaves like the site.
 
-- **Telegram** is spoken to through its
-  [web events](https://core.telegram.org/api/web-events), without the script on
-  `telegram.org`, which many people in Iran cannot load.
-- **Bale** needs [its own script](https://docs.bale.ai/miniapp), loaded only
-  under `/mini/bale`.
-- A messenger does not save a file made by a page, so the download button opens
-  `/c/[code]/picture` in the phone's browser.
-- The messenger puts the visitor's name and id in the page's address after `#`.
-  The site neither sends them to the server nor stores them. Before anything
-  trusts them, the server has to check their signature with the bot's token.
+Telegram does not save a file made by a page, so the download button opens
+`/c/[code]/picture` in the phone's browser.
 
 The `/mini/` location in `deploy/nginx/aroman-afra.conf.example` has to be on the
-server. Without it Bale's script is blocked, and the web versions of both
-messengers show an empty frame.
+server. Without it Telegram on the web shows an empty frame.
+
+### With the bot
+
+Three settings switch these on. While they are empty nothing below happens: the
+number is typed, links lead to the site, and who opened the page never leaves it.
+
+| Setting | What it is for |
+| --- | --- |
+| `NEXT_PUBLIC_TELEGRAM_BOT` | The bot's username. Part of the build. |
+| `TELEGRAM_WEB_APP_KEY` | Checks what Telegram signed. Made from the bot's token, but cannot read or send its messages, so the token never comes to this server. |
+| `BOT_API_KEY` | Shared with the bot. At least 32 characters. |
+
+- **One tap instead of typing.** `/save` asks Telegram for the number. Telegram
+  answers with a signed contact, `POST /api/perfumes` checks it, and takes the
+  number and the account from it. The way Telegram signs a contact is described
+  by [common libraries](https://www.npmjs.com/package/@telegram-apps/sdk), not in
+  its own documentation, so try it with a real phone before announcing it. When
+  anything goes wrong the person types the number, as on the site.
+- **Whose perfume it is.** `coming_soon_telegram_perfumes` ties the account's
+  number, and nothing else about it, to the last perfume it kept.
+- **A friend's link** is `https://t.me/<bot>?startapp=ARM-XXXXX` and opens
+  `/mini/telegram/c/ARM-XXXXX`.
+- **The bot's questions.** It runs on another server and has no access to the
+  database. `POST /api/bot/perfumes` tells it code, name and notes for up to 100
+  accounts; `POST /api/bot/forget` unties one. Neither ever tells a phone number.
 
 ## The bottle
 
@@ -71,13 +89,15 @@ from the bottle with `useScene`; `stage.tsx` places it.
 In the browser: the unfinished perfume (`aroman.perfume`) and the quiz
 (`aroman.quiz`). The phone number is never written to browser storage.
 
-In PostgreSQL (migration `009_create_coming_soon_perfumes.sql`):
+In PostgreSQL (migrations 009 and 010):
 
 - `coming_soon_perfumes`: one row per kept perfume, tied to the number's row in
   `waitlist_subscriptions`. **A number's perfume is its row with the latest
   `saved_at`.** Earlier rows stay until launch, because numbers are not verified
   here and a mistyped number must not erase somebody's perfume.
 - `coming_soon_daily_counts`: a day, a step and a total. Nothing about the visitor.
+- `coming_soon_telegram_perfumes`: a Telegram account and its perfume. Empty until
+  the bot is on.
 
 The code (`ARM-` and five characters) is random and says nothing about the number.
 The edit token stays in the browser that kept the perfume; only its hash is
@@ -103,7 +123,7 @@ ORDER BY s.id, p.saved_at DESC;
 
 ## Before a release
 
-1. Back up the database, then apply migration 009 and
+1. Back up the database, then apply migrations 009 and 010 and
    `db/production/grant-runtime-privileges.sql` **before** the new web image
    starts. `/api/health` answers 503 until the new table exists.
 2. Build with `NEXT_PUBLIC_SITE_URL` set to the public address. It is part of
@@ -112,5 +132,5 @@ ORDER BY s.id, p.saved_at DESC;
 4. Keep the registration retention period longer than the coming-soon period.
 5. A perfumer has to confirm the note families, the note scores and the advice in
    `src/lib/perfume/words.ts` and `src/lib/scent-quiz/quiz.json`.
-6. The Telegram and Bale bots still run the first quiz. Move them to the new one
-   or stop advertising them together with this release.
+6. The first chat bots (`src/bots`) still run the first quiz. The new bot replaces
+   the one in Telegram; the one in Bale ends. Stop both workers when it is on.

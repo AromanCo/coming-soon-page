@@ -4,17 +4,25 @@
  *
  *   BASE_URL=http://localhost:3000 node tests/browser/coming-soon.mjs [filter] [part/parts]
  *
+ * For a server with a Telegram bot, also give the made-up values it runs with:
+ * TELEGRAM_BOT, TELEGRAM_BOT_TOKEN and BOT_API_KEY. Without them the site must
+ * behave as it does without a bot.
+ *
  * Uses Chrome or Chromium from CHROME_PATH. It saves perfumes under made-up
  * numbers, so point it only at a local or throwaway database.
  */
-/* global URL, document, getComputedStyle, HTMLCanvasElement, innerWidth, innerHeight, localStorage, scrollTo, sessionStorage, window */
+/* global URL, URLSearchParams, document, getComputedStyle, HTMLCanvasElement, innerWidth, innerHeight, localStorage, scrollTo, sessionStorage, setTimeout, window */
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHmac } from "node:crypto";
 import process from "node:process";
 import { chromium } from "playwright-core";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 assert.match(new URL(BASE).hostname, /^(localhost|127\.0\.0\.1)$/u, "only a local site may be tested");
+
+const { TELEGRAM_BOT, TELEGRAM_BOT_TOKEN, BOT_API_KEY } = process.env;
+const BOT = TELEGRAM_BOT ? { name: TELEGRAM_BOT, token: TELEGRAM_BOT_TOKEN, key: BOT_API_KEY } : null;
 
 const filter = process.argv[2] ?? "";
 const [part, parts] = (process.argv[3] ?? "0/1").split("/").map(Number);
@@ -28,7 +36,7 @@ const browser = await chromium.launch({
     "--use-angle=swiftshader",
     "--enable-unsafe-swiftshader",
     "--ignore-gpu-blocklist",
-    // Lets a pretend messenger on the web show the site from this computer.
+    // Lets a pretend Telegram on the web show the site from this computer.
     "--disable-features=LocalNetworkAccessChecks",
   ],
 });
@@ -583,6 +591,7 @@ test("Telegram: home to card, its own back button, sharing and the picture", asy
   await name(page).fill("باران");
   await page.getByRole("button", { name: "نگهش دار" }).click();
   await at(page, "/mini/telegram/save");
+  if (BOT) await page.getByRole("button", { name: "یه شمارهٔ دیگه می‌نویسم" }).click();
   await page.locator("[name=phone]").fill(uniquePhone());
   await page.getByRole("button", { name: "نگهش دار" }).click();
   await at(page, "/mini/telegram/card");
@@ -592,7 +601,7 @@ test("Telegram: home to card, its own back button, sharing and the picture", asy
   const [{ path_full: share }] = await asked(page, "web_app_open_tg_link");
   assert.ok(share.startsWith("/share/url?url=") && !share.includes("+"), share);
   const shared = new URL(share, "https://t.me").searchParams;
-  assert.ok(shared.get("url").endsWith(`/c/${code}`));
+  assert.ok(shared.get("url").endsWith(BOT ? `t.me/${BOT.name}?startapp=${code}` : `/c/${code}`));
   assert.equal(shared.get("text"), "«باران». خودم ساختمش.");
 
   await page.getByRole("radio", { name: "پست" }).click();
@@ -606,7 +615,8 @@ test("Telegram: home to card, its own back button, sharing and the picture", asy
   await telegramSays(page, "back_button_pressed");
   await at(page, "/mini/telegram");
   assert.deepEqual((await asked(page, "web_app_setup_back_button")).at(-1), { is_visible: false });
-  assert.ok(!requests.some((request) => request.includes("secret-user")), "launch data stays in the page");
+  const told = requests.filter((request) => request.includes("secret-user"));
+  assert.deepEqual(told.map((request) => /\/api\/[a-z]+/u.exec(request)?.[0]), BOT ? ["/api/perfumes"] : [], "who opened it goes nowhere else");
   assert.deepEqual(page.problems, []);
 
   const browserPage = await visit(new URL(url).pathname + new URL(url).search);
@@ -652,7 +662,7 @@ test("Telegram: a retaken quiz leaves no dead step behind", async () => {
   await at(page, "/mini/telegram");
 });
 
-/** A messenger's web client: another site that shows the Mini App in a frame. */
+/** Telegram's web client: another site that shows the Mini App in a frame. */
 async function framed(client, path, { script } = {}) {
   const page = await visit("/privacy", { script });
   await page.route(`${client}/**`, (route) =>
@@ -690,50 +700,176 @@ test("Telegram on the web: works in its frame, even where the browser keeps stor
   assert.equal(await app.locator("#perfume-name").inputValue(), "باران");
 });
 
-/** Stands in for the script that Bale serves. */
-const BALE = `
-  window.asked = [];
-  const note = (name) => (value) => asked.push([name, value]);
-  const presses = new Set();
-  window.pressBack = () => presses.forEach((run) => run());
-  window.Bale = { WebApp: {
-    isMiniAppSupported: location.hash.includes("tgWebAppVersion"),
-    ready: note("ready"), expand: note("expand"), setHeaderColor: note("color"), openLink: note("open"),
-    BackButton: { show: () => note("back")(true), hide: () => note("back")(false), onClick: (run) => presses.add(run), offClick: (run) => presses.delete(run) },
-  } };`;
+test("Telegram's address in an ordinary browser: the same screens", async () => {
+  const page = await visit("/mini/telegram");
+  await main(page).click();
+  await at(page, "/mini/telegram/make");
+  await name(page).fill("باران");
+  await page.getByRole("button", { name: "نگهش دار" }).click();
+  await at(page, "/mini/telegram/save");
+  await page.locator("[name=phone]").fill(uniquePhone());
+  await page.getByRole("button", { name: "نگهش دار" }).click();
+  await at(page, "/mini/telegram/card");
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "دانلود استوری" }).click(),
+  ]);
+  assert.match(file.suggestedFilename(), /-story\.jpg$/u);
+  assert.deepEqual(page.problems, []);
+});
 
-for (const [where, hash] of [["Bale", LAUNCH], ["Bale's address in an ordinary browser", ""]]) {
-  test(`${where}: the same screens`, async () => {
-    const page = await visit("/privacy");
-    await page.route("https://tapi.bale.ai/miniapp.js", (route) =>
-      route.fulfill({ contentType: "text/javascript", body: BALE }),
-    );
-    await page.goto(`${BASE}/mini/bale${hash}`);
+if (BOT) {
+  const key = createHmac("sha256", "WebAppData").update(BOT.token).digest();
+  /** Signs the way Telegram does. */
+  const sign = (values, signingKey = key) => {
+    const text = Object.keys(values).sort().map((field) => `${field}=${values[field]}`).join("\n");
+    return new URLSearchParams({ ...values, hash: createHmac("sha256", signingKey).update(text).digest("hex") }).toString();
+  };
+  const now = () => String(Math.floor(Date.now() / 1000));
+  let lastAccount = Date.now() * 100;
+  /** The link Telegram opens the page with. */
+  const launchOf = (account, { version = "8.0", start = "" } = {}) => {
+    const data = sign({ auth_date: now(), user: JSON.stringify({ id: account, first_name: "بهار" }), ...(start && { start_param: start }) });
+    const search = start ? `?tgWebAppStartParam=${start}` : "";
+    return `/mini/telegram${search}#tgWebAppData=${encodeURIComponent(data)}&tgWebAppVersion=${version}&tgWebAppPlatform=android`;
+  };
+  const contactOf = (account, phone, signingKey) =>
+    sign({ auth_date: now(), contact: JSON.stringify({ user_id: account, first_name: "بهار", phone_number: phone }) }, signingKey);
+
+  /** Telegram, with somebody who answers its question about the number. */
+  const answering = ({ status, contact, emptyTurns }) => {
+    window.asked = [];
+    let turn = 0;
+    const say = (event, data) => setTimeout(() => window.Telegram.WebView.receiveEvent(event, data), 30);
+    window.TelegramWebviewProxy = {
+      postEvent: (event, text) => {
+        const data = JSON.parse(text);
+        window.asked.push([event, data]);
+        if (event === "web_app_request_phone") say("phone_requested", { status });
+        if (event === "web_app_invoke_custom_method") {
+          say("custom_method_invoked", { req_id: "somebody else's", result: "wrong" });
+          say("custom_method_invoked", { req_id: data.req_id, result: turn++ < emptyTurns ? "" : contact });
+        }
+      },
+    };
+  };
+  const bot = (path, body, botKey = BOT.key) =>
+    globalThis.fetch(`${BASE}/api/bot/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${botKey}` },
+      body: JSON.stringify(body),
+    });
+  const kept = async (account) => (await (await bot("perfumes", { accounts: [account] })).json()).perfumes;
+
+  const toSave = async (launch, scriptValue) => {
+    const page = await visit(launch, { script: answering, scriptValue });
     await main(page).click();
-    await at(page, "/mini/bale/make");
+    await at(page, "/mini/telegram/make");
     await name(page).fill("باران");
     await page.getByRole("button", { name: "نگهش دار" }).click();
-    await at(page, "/mini/bale/save");
-    await page.locator("[name=phone]").fill(uniquePhone());
-    await page.getByRole("button", { name: "نگهش دار" }).click();
-    await at(page, "/mini/bale/card");
-    const download = page.getByRole("button", { name: "دانلود استوری" });
+    await at(page, "/mini/telegram/save");
+    return page;
+  };
+  const oneTap = (page) => page.getByRole("button", { name: "با شمارهٔ تلگرامم نگهش دار" });
 
-    if (hash) {
-      assert.equal((await asked(page, "ready")).length, 1);
+  for (const [client, wrap] of [["the phone apps", (text) => text], ["macOS, which adds quotes", (text) => JSON.stringify(text)]]) {
+    test(`Telegram: one tap keeps the perfume, in ${client}`, async () => {
+      const account = (lastAccount += 1);
+      const phone = `98${uniquePhone().slice(1)}`;
+      const page = await toSave(launchOf(account), { status: "sent", contact: wrap(contactOf(account, phone)), emptyTurns: 2 });
+      assert.equal(await page.locator("[name=phone]").count(), 0);
+      assert.match(await words(page), /توی تلگرام یا با پیامک خبرت کنیم/u);
+      await oneTap(page).click();
+      await at(page, "/mini/telegram/card");
+      const { code } = (await stored(page)).ticket;
+      assert.equal((await asked(page, "web_app_invoke_custom_method")).length, 3);
+      assert.deepEqual((await asked(page, "web_app_trigger_haptic_feedback")).at(-1), { type: "notification", notification_type: "success" });
+
       await page.getByRole("button", { name: "بفرستش" }).click();
-      assert.match((await asked(page, "open"))[0], /^https:\/\/ble\.ir\/share\?url=.+%2Fc%2FARM-.+&text=/u);
-      await download.click();
-      assert.match((await asked(page, "open"))[1], /\/c\/ARM-[^/]+\/picture\?shape=story$/u);
-      assert.deepEqual((await asked(page, "back")).at(-1), true);
-      await page.evaluate(() => window.pressBack());
-      await at(page, "/mini/bale/make");
-    } else {
-      const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
-      assert.match(file.suggestedFilename(), /-story\.jpg$/u);
-      assert.deepEqual(await page.evaluate(() => window.asked), []);
+      const [{ path_full: share }] = await asked(page, "web_app_open_tg_link");
+      assert.equal(new URL(share, "https://t.me").searchParams.get("url"), `https://t.me/${BOT.name}?startapp=${code}`);
+
+      assert.deepEqual(await kept(account), [{ account, code, name: "باران", notes: "لیمو، رز، سدر" }]);
+      assert.equal((await bot("forget", { account })).status, 200);
+      assert.deepEqual(await kept(account), []);
+      assert.deepEqual(page.problems, []);
+    });
+  }
+
+  test("Telegram: saying no changes nothing, and another number can be typed", async () => {
+    const account = (lastAccount += 1);
+    const page = await toSave(launchOf(account), { status: "cancelled" });
+    await oneTap(page).click();
+    await page.waitForFunction(() => window.asked.some(([event]) => event === "web_app_request_phone"));
+    await page.waitForTimeout(150);
+    assert.ok(await oneTap(page).isEnabled());
+    await page.getByRole("button", { name: "یه شمارهٔ دیگه می‌نویسم" }).click();
+    await page.locator("[name=phone]").fill(uniquePhone());
+    await page.getByRole("button", { name: "نگهش دار", exact: true }).click();
+    await at(page, "/mini/telegram/card");
+    assert.equal((await kept(account)).length, 1, "the bot knows whose it is without the number");
+  });
+
+  for (const [what, contact, words_] of [
+    ["a foreign number", (account) => contactOf(account, "4915112345678"), /ایرانی نیست/u],
+    ["a forged number", (account) => contactOf(account, "989120000000", globalThis.Buffer.alloc(32, 1)), /از تلگرام نرسید/u],
+  ]) {
+    test(`Telegram: ${what} is not taken, and the person can type one`, async () => {
+      const account = (lastAccount += 1);
+      const page = await toSave(launchOf(account), { status: "sent", contact: contact(account), emptyTurns: 0 });
+      await oneTap(page).click();
+      await page.locator("#phone-mistake").getByText(words_).waitFor();
+      assert.deepEqual(await kept(account), []);
+      await page.locator("[name=phone]").fill(uniquePhone());
+      await page.getByRole("button", { name: "نگهش دار", exact: true }).click();
+      await at(page, "/mini/telegram/card");
+    });
+  }
+
+  test("Telegram: an old version types the number", async () => {
+    const page = await toSave(launchOf((lastAccount += 1), { version: "6.7" }), { status: "sent" });
+    assert.equal(await oneTap(page).count(), 0);
+    assert.equal(await page.locator("[name=phone]").count(), 1);
+  });
+
+  test("Telegram: a friend's link opens their card, and back leads home", async () => {
+    const owner = await toSave(launchOf((lastAccount += 1)), { status: "cancelled" });
+    await owner.getByRole("button", { name: "یه شمارهٔ دیگه می‌نویسم" }).click();
+    await owner.locator("[name=phone]").fill(uniquePhone());
+    await owner.getByRole("button", { name: "نگهش دار", exact: true }).click();
+    await at(owner, "/mini/telegram/card");
+    const { code } = (await stored(owner)).ticket;
+
+    const friend = await visit(launchOf((lastAccount += 1), { start: code }), { script: telegramApp });
+    await at(friend, `/mini/telegram/c/${code}`);
+    assert.match(await words(friend), /یکی از دوستات اینو ساخته/u);
+    await telegramSays(friend, "back_button_pressed");
+    await at(friend, "/mini/telegram");
+    await friend.waitForTimeout(300);
+    assert.equal(new URL(friend.url()).pathname, "/mini/telegram", "the card does not open again");
+    await main(friend).click();
+    await at(friend, "/mini/telegram/make");
+    assert.deepEqual(friend.problems, []);
+
+    const lost = await visit(launchOf((lastAccount += 1), { start: "ARM-22222" }), { script: telegramApp });
+    await at(lost, "/mini/telegram/c/ARM-22222");
+    assert.equal(await title(lost), "این کارت باز نشد.");
+  });
+
+  test("the bot's addresses answer only to the bot", async () => {
+    assert.equal((await bot("perfumes", { accounts: [1] }, "x".repeat(48))).status, 401);
+    assert.equal((await bot("forget", { account: 1 }, "")).status, 401);
+    for (const accounts of ["1", ["1"], [0], [1.5], Array(101).fill(1), undefined]) {
+      assert.equal((await bot("perfumes", { accounts })).status, 400, JSON.stringify(accounts));
     }
-    assert.deepEqual(page.problems, []);
+    assert.deepEqual(await (await bot("perfumes", { accounts: [] })).json(), { perfumes: [] });
+  });
+} else {
+  test("without a bot, its addresses do not exist and Telegram asks for a typed number", async () => {
+    for (const path of ["perfumes", "forget"]) {
+      const answer = await globalThis.fetch(`${BASE}/api/bot/${path}`, { method: "POST", headers: { Authorization: "Bearer " }, body: "{}" });
+      assert.equal(answer.status, 404);
+    }
   });
 }
 
