@@ -122,6 +122,10 @@ the approved cleanup before making restored data available. Backup rotation
 and off-site object lifecycle are independent of SQL cleanup and are not
 controlled by this script. No backup retention period is approved here.
 
+Deleting a registration also deletes every perfume kept under it, and its shared
+card stops opening. Until AROMAN opens, `REGISTRATION_RETENTION_DAYS` must be
+longer than the whole coming-soon period, or people lose what they made.
+
 The registration row includes phone, consent flag/time, source, creation time,
 HMAC IP hash and user-agent (up to 500 characters). Rate-limit rows contain an
 HMAC IP hash, window start and attempt count. Consent metadata is part of the
