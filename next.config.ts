@@ -4,7 +4,6 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-  { key: "X-Frame-Options", value: "DENY" },
 ];
 
 const nextConfig: NextConfig = {
@@ -18,6 +17,12 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      {
+        // Telegram's and Bale's web clients show the Mini App in a frame. The
+        // server in front names the two of them (deploy/nginx/aroman-afra.conf.example).
+        source: "/((?!mini/).*)",
+        headers: [{ key: "X-Frame-Options", value: "DENY" }],
       },
       {
         // The artwork. A new version needs a new file name.
