@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      {
+        // The artwork. A new version needs a new file name.
+        source: "/:folder(bottle|quiz|brand|fonts)/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
+      },
     ];
   },
 };
