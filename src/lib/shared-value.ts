@@ -1,0 +1,22 @@
+import { useSyncExternalStore } from "react";
+
+/** One value that screens and the frame around them both use, without a provider. */
+export function sharedValue<T>(initial: T) {
+  let value = initial;
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  };
+  const get = () => value;
+
+  return {
+    get,
+    set(next: T) {
+      if (Object.is(next, value)) return;
+      value = next;
+      listeners.forEach((listener) => listener());
+    },
+    use: () => useSyncExternalStore(subscribe, get, () => initial),
+  };
+}

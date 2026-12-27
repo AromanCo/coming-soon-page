@@ -6,6 +6,12 @@ SELECT format('REVOKE ALL ON TABLE waitlist_rate_limits FROM %I', :'app_user')
 \gexec
 SELECT format('REVOKE ALL ON SEQUENCE waitlist_subscriptions_id_seq FROM %I', :'app_user')
 \gexec
+SELECT format('REVOKE ALL ON TABLE coming_soon_perfumes FROM %I', :'app_user')
+\gexec
+SELECT format('REVOKE ALL ON TABLE coming_soon_daily_counts FROM %I', :'app_user')
+\gexec
+SELECT format('REVOKE ALL ON SEQUENCE coming_soon_perfumes_id_seq FROM %I', :'app_user')
+\gexec
 
 CREATE OR REPLACE FUNCTION public.aroman_register_rate_limit(p_ip_hash TEXT)
 RETURNS BOOLEAN
@@ -63,6 +69,31 @@ SELECT format(
 \gexec
 SELECT format(
   'GRANT EXECUTE ON FUNCTION public.aroman_create_waitlist_subscription(TEXT, TEXT, TEXT) TO %I',
+  :'app_user'
+)
+\gexec
+SELECT format(
+  'GRANT EXECUTE ON FUNCTION public.aroman_count_attempt(TEXT) TO %I',
+  :'app_user'
+)
+\gexec
+SELECT format(
+  'GRANT EXECUTE ON FUNCTION public.aroman_count_event(TEXT) TO %I',
+  :'app_user'
+)
+\gexec
+SELECT format(
+  'GRANT EXECUTE ON FUNCTION public.aroman_save_perfume(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO %I',
+  :'app_user'
+)
+\gexec
+SELECT format(
+  'GRANT EXECUTE ON FUNCTION public.aroman_update_perfume(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO %I',
+  :'app_user'
+)
+\gexec
+SELECT format(
+  'GRANT EXECUTE ON FUNCTION public.aroman_read_perfume(TEXT) TO %I',
   :'app_user'
 )
 \gexec

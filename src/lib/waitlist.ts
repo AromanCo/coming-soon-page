@@ -41,7 +41,7 @@ function databaseConfigAvailable() {
   );
 }
 
-function getPool() {
+export function getPool() {
   if (!databaseConfigAvailable()) {
     throw new Error("DATABASE_URL is not configured");
   }
@@ -171,7 +171,8 @@ export async function isWaitlistDatabaseReady() {
   const result = await getPool().query<{ ready: boolean }>(
     [
       "SELECT",
-      "  to_regclass('public.waitlist_subscriptions') IS NOT NULL",
+      "  to_regclass('public.coming_soon_perfumes') IS NOT NULL",
+      "  AND to_regclass('public.waitlist_subscriptions') IS NOT NULL",
       "  AND to_regclass('public.waitlist_rate_limits') IS NOT NULL",
       "  AND EXISTS (",
       "    SELECT 1",

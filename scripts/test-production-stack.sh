@@ -170,11 +170,15 @@ TEST_BASE_URL=http://localhost:8080 \
 TEST_DB_CONTAINER="$db_container" \
 TEST_DB_USER=aroman_admin \
 TEST_DB_NAME=aroman \
+  node --no-warnings --test tests/perfumes.integration.test.mjs
+
+TEST_BASE_URL=http://localhost:8080 \
+TEST_DB_CONTAINER="$db_container" \
+TEST_DB_USER=aroman_admin \
+TEST_DB_NAME=aroman \
   node --no-warnings --test tests/production-proxy.test.mjs
 
-BASE_URL=http://localhost:8080 \
-OUTPUT_DIR="${UX12_ARTIFACT_DIR:-$HOME/Dev/Aroman/qa-artifacts/coming-soon/ux-12}" \
-  node tests/browser/navigation-a11y.mjs
+BASE_URL=http://localhost:8080 node tests/browser/coming-soon.mjs
 
 role_flags=$(docker exec -i "$db_container" psql -X -U aroman_admin -d aroman \
   -Atc "SELECT rolname || '|' || rolsuper || '|' || rolcreatedb || '|' || rolcreaterole FROM pg_roles WHERE rolname IN ('aroman_app', 'aroman_migrate') ORDER BY rolname")

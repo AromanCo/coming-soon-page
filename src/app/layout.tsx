@@ -1,62 +1,53 @@
 import type { Metadata, Viewport } from "next";
+import { preload } from "react-dom";
 import "@fontsource-variable/vazirmatn";
-import "./globals.css";
+import "./site.css";
+import { Shell } from "@/components/studio/shell";
 
-const siteUrl = new URL(
-  process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-);
+const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
+
+const title = "آرومان | خودم ساختمش.";
+const description =
+  "سه تا بو انتخاب کن، اسمش رو خودت بذار. تو ترکیبش کن، ما برات درستش می‌کنیم.";
+const cover = {
+  url: "/og.jpg",
+  width: 1200,
+  height: 630,
+  alt: "یک شیشهٔ عطر شش‌ضلعی و نوشتهٔ «خودم ساختمش.»",
+};
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
-  title: "آرومان | عطرت را کشف کن؛ یا بساز",
-  description:
-    "آرومان؛ راهی تازه برای کشف رایحه‌ها، انتخاب عطرهای آماده و ساخت عطری مطابق سلیقه شما.",
-  applicationName: "AROMAN",
-  keywords: ["آرومان", "عطر", "رایحه", "عطر شخصی", "خرید عطر", "Aroman"],
-  alternates: { canonical: "/" },
+  title: { default: title, template: "%s | آرومان" },
+  description,
+  applicationName: "آرومان",
+  keywords: ["آرومان", "ساخت عطر", "عطر شخصی", "عطر سفارشی", "Aroman"],
   openGraph: {
     type: "website",
     locale: "fa_IR",
-    url: "/",
-    siteName: "AROMAN",
-    title: "عطرت را کشف کن؛ یا بساز | آرومان",
-    description:
-      "به لیست دعوت زودهنگام استودیوی ساخت عطر شخصی آرومان بپیوندید.",
-    images: [
-      {
-        url: "/images/hero-atelier-composite.png",
-        width: 1400,
-        height: 1750,
-        alt: "چیدمان مفهومی بطری عطر و مواد گیاهی در آتلیه آرومان",
-      },
-    ],
+    siteName: "آرومان",
+    title,
+    description,
+    images: [cover],
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "عطرت را کشف کن؛ یا بساز | آرومان",
-    description: "دعوت زودهنگام به تجربه استودیوی ساخت عطر شخصی آرومان.",
-    images: ["/images/hero-atelier-composite.png"],
-  },
+  twitter: { card: "summary_large_image", title, description, images: [cover.url] },
   robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F7F2EC",
+  themeColor: "#F0EEEF",
   colorScheme: "light",
+  viewportFit: "cover",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // The name on the bottle is the first thing people read.
+  preload("/fonts/noto-nastaliq-urdu-fa.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+
   return (
     <html lang="fa" dir="rtl">
       <body>
-        <a className="skip-link" href="#main-content">
-          پرش به محتوای اصلی
-        </a>
-        {children}
+        <Shell>{children}</Shell>
       </body>
     </html>
   );

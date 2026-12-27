@@ -2,7 +2,10 @@
 
 AFRA website deployment uses [the Git-managed AFRA runbook](docs/afra-website-deployment.md). The earlier two-VPS handoff below records the previous topology.
 
-A mobile-first Persian landing page for AROMAN, built with Next.js, React, Tailwind CSS, TypeScript, and PostgreSQL.
+A mobile-first Persian site where a visitor makes a first perfume, names it and
+keeps it until AROMAN opens. Built with Next.js, React, TypeScript and
+PostgreSQL. [How the site works](docs/coming-soon-site.md) explains the pages,
+the bottle, the data and what must happen before a release.
 
 ## Deployment architecture and launch roadmap
 
@@ -164,7 +167,7 @@ provides Node.js 24.21.0 and PostgreSQL 16.
    npm run dev
    ~~~
 
-Without both DATABASE_URL and WAITLIST_HASH_SECRET, the UI deliberately shows that signup is unavailable and disables submission. It never displays a fabricated success.
+Without both DATABASE_URL and WAITLIST_HASH_SECRET, keeping a perfume answers 503 and the page says that it is still only in the browser. It never displays a fabricated success.
 
 ## Docker Compose
 
@@ -261,7 +264,19 @@ stack with separate image/container selection. Check `docker compose ls` and
 
 Generate the hash secret with openssl rand -hex 32. Never expose DATABASE_URL or WAITLIST_HASH_SECRET as NEXT_PUBLIC variables.
 
+## Keeping a perfume
+
+`POST /api/perfumes` takes a number, consent and a perfume, and returns a new
+code and an edit token. `PUT /api/perfumes/[code]` changes that perfume for the
+browser that holds the token. `POST /api/events` adds one to a daily total. The
+rules and limits are in [How the site works](docs/coming-soon-site.md).
+
 ## Waitlist behavior
+
+The pages no longer call `POST /api/waitlist`; it stays for the smoke test and
+for registrations made before this version. A number kept with a perfume is the
+same `waitlist_subscriptions` row and follows the same rules:
+
 
 - Server-side Iranian mobile validation for local, `+98`, and `0098` formats
 - Persian, Arabic, and English digit normalization to canonical E.164 storage
@@ -337,26 +352,21 @@ WHERE window_start < NOW() - INTERVAL '7 days';
 ## Project structure
 
 ~~~text
-src/app/
-  api/health/route.ts    Database-aware container health endpoint
-  api/waitlist/route.ts  Server-side signup endpoint
-  privacy/page.tsx       Persian privacy information
-  layout.tsx             RTL document shell and SEO metadata
-  page.tsx               Landing page
-src/components/
-  brand-mark.tsx         Temporary brand asset presentation
-  social-links.tsx       Validated official social-link components
-  site-footer.tsx        Configured social/privacy links
-  waitlist-form.tsx      Accessible client form
-src/lib/waitlist.ts      PostgreSQL and anti-abuse logic
-src/lib/iranian-mobile.ts Iranian mobile normalization and validation
+src/app/                 Pages, API routes and site.css
+src/components/studio/   Every screen, the bottle's stage, toasts and controls
+src/lib/bottle/          Colours, WebGL renderer, light, label and card picture
+src/lib/perfume/         Notes, words, browser storage, codes and database access
+src/lib/scent-quiz/      The seven-question quiz: data, result and session
+src/lib/scent-quest/     The first quiz; only the Telegram and Bale bots use it
+src/lib/waitlist.ts      PostgreSQL pool and anti-abuse logic
 db/migrations/           Idempotent database schema
-tests/                   Unit and Docker-backed integration tests
-public/images/           Replaceable campaign artwork
+db/production/           Roles and least-privilege grants
+tests/                   Unit, Docker-backed integration and browser tests
+public/bottle, quiz      Artwork made for this site (see NOTICE.md)
 Dockerfile               Multi-stage standalone production image
 compose.yaml             Web, database, and one-shot migration services
 compose.prod.yaml        Caddy and isolated production service topology
-docs/production-deployment.md  VPS, backup, recovery, and release runbook
+docs/                    How the site works, deployment and bot runbooks
 ~~~
 
 ## Validation
@@ -367,6 +377,13 @@ npm run lint
 npm test
 npm run build
 npm audit
+~~~
+
+With the site and a throwaway database running, the whole journey can be walked
+through in a real Chrome. It saves perfumes under made-up numbers:
+
+~~~sh
+BASE_URL=http://localhost:3000 npm run test:browser
 ~~~
 
 ## Deployment prerequisites
@@ -384,9 +401,11 @@ explicit approval.
 
 ## Asset replacement
 
-public/images/aroman-hero.png is original generated campaign artwork and contains no logo or text. Replace it with approved brand photography when available while keeping a portrait crop.
-
-The hexagonal emblem and AROMAN text in brand-mark.tsx and icon.svg are clearly temporary code-based presentations based only on the supplied hexagonal reference direction. They are not a replacement for the official brand master. Swap them for official clean SVG/PNG variants without changing their proportions.
+The logo is drawn as vectors in `src/components/studio/logo.tsx`, in one colour,
+and in its original pink and purple in `public/brand/aroman-mark.svg` and
+`src/app/icon.svg`. All three are traced from the supplied logo.png; replace them
+together if the brand master changes. The bottle, the quiz pictures and
+`public/og.jpg` were made for this site and contain no stock photography.
 
 ## License and template provenance
 

@@ -1,0 +1,433 @@
+{
+  "version": 2,
+  "moods": [
+    {
+      "key": "citrus",
+      "slug": "morning-light",
+      "title": "درخششِ صبح",
+      "subtitle": "روشن، پرانرژی و آزاد",
+      "text": "صبح رو به شب ترجیح می‌دی. بوی پوست پرتقال حالت رو خوب می‌کنه."
+    },
+    {
+      "key": "green",
+      "slug": "green-soul",
+      "title": "روحِ طبیعت",
+      "subtitle": "تازه، زنده و بی‌مرز",
+      "text": "وسط شهر هم دنبال یه تیکه سبزی می‌گردی. بوی برگ تازه آرومت می‌کنه."
+    },
+    {
+      "key": "aqua",
+      "slug": "blue-horizon",
+      "title": "افقِ آبی",
+      "subtitle": "آرام، شفاف و رها",
+      "text": "هوای باز رو به هر جای شلوغی ترجیح می‌دی. بوی دریا و بارون مال توئه."
+    },
+    {
+      "key": "fruity",
+      "slug": "colorful-joy",
+      "title": "شادیِ رنگ‌ها",
+      "subtitle": "بازیگوش، پرنور و خوش‌حال",
+      "text": "با تو حوصلهٔ کسی سر نمی‌ره. بوی میوهٔ رسیده بهت میاد."
+    },
+    {
+      "key": "floral",
+      "slug": "dream-garden",
+      "title": "باغِ خیال",
+      "subtitle": "لطیف، شاعرانه و خیال‌انگیز",
+      "text": "از کنار گل‌فروشی بی‌تفاوت رد نمی‌شی. بوی رز و بنفشه رو زود می‌شناسی."
+    },
+    {
+      "key": "white",
+      "slug": "white-night",
+      "title": "سپیدیِ شب",
+      "subtitle": "ظریف، باوقار و درخشان",
+      "text": "آروم حرف می‌زنی ولی دیده می‌شی. بوی یاس بعد از غروب شبیه توئه."
+    },
+    {
+      "key": "woody",
+      "slug": "forest-shadow",
+      "title": "سایه‌روشنِ جنگل",
+      "subtitle": "آرام، عمیق و اصیل",
+      "text": "سکوت اذیتت نمی‌کنه. بوی چوب و خاک بهت حس خونه می‌ده."
+    },
+    {
+      "key": "amber",
+      "slug": "hidden-ember",
+      "title": "آتشِ پنهان",
+      "subtitle": "گرم، صمیمی و ماندگار",
+      "text": "دیر گرم می‌گیری، ولی وقتی گرفتی می‌مونی. بوی گرم و عمیق مال توئه."
+    },
+    {
+      "key": "spicy",
+      "slug": "spark-of-boldness",
+      "title": "جرقه‌ی جسارت",
+      "subtitle": "جسور، خاص و پرشور",
+      "text": "از امتحان کردن چیز تازه نمی‌ترسی. بوی زعفران و ادویه بهت میاد."
+    },
+    {
+      "key": "gourmand",
+      "slug": "sweet-memory",
+      "title": "خاطره‌ی شیرین",
+      "subtitle": "دلنشین، گرم و دوست‌داشتنی",
+      "text": "دسر رو هیچ‌وقت رد نمی‌کنی. بوی وانیل و کاکائو حالت رو خوب می‌کنه."
+    },
+    {
+      "key": "smoky",
+      "slug": "midnight-secret",
+      "title": "رازِ نیمه‌شب",
+      "subtitle": "مرموز، پرقدرت و متفاوت",
+      "text": "همه‌چیز رو راجع به خودت نمی‌گی. بوی دود و بخور بقیه رو کنجکاو می‌کنه."
+    },
+    {
+      "key": "clean",
+      "slug": "quiet-white",
+      "title": "آرامشِ سفید",
+      "subtitle": "شفاف، ملایم و متعادل",
+      "text": "شلوغی خسته‌ت می‌کنه. بوی ملافهٔ تازه‌شسته برات کافیه."
+    }
+  ],
+  "questions": [
+    {
+      "id": "place",
+      "text": "الان دلت می‌خواست کجا باشی؟",
+      "options": [
+        {
+          "id": "rain-garden",
+          "label": "باغ بعد از بارون",
+          "scores": { "aqua": 4, "green": 2 }
+        },
+        {
+          "id": "sunny-morning",
+          "label": "صبح آفتابی",
+          "scores": { "citrus": 4, "fruity": 2 }
+        },
+        {
+          "id": "flower-corner",
+          "label": "گوشهٔ پر از گل",
+          "scores": { "floral": 4, "white": 2 }
+        },
+        {
+          "id": "among-trees",
+          "label": "بین درخت‌ها",
+          "scores": { "woody": 4, "green": 2 }
+        },
+        {
+          "id": "warm-dusk",
+          "label": "غروب گرم",
+          "scores": { "amber": 4, "spicy": 2 }
+        },
+        {
+          "id": "coffee-cup",
+          "label": "کنار یه فنجون قهوه",
+          "scores": { "gourmand": 3, "amber": 1 }
+        }
+      ]
+    },
+    {
+      "id": "shop",
+      "text": "از کنار کدوم رد بشی، وایمیستی؟",
+      "options": [
+        {
+          "id": "fruit-shop",
+          "label": "میوه‌فروشی",
+          "scores": { "fruity": 4, "citrus": 2 }
+        },
+        {
+          "id": "flower-shop",
+          "label": "گل‌فروشی",
+          "scores": { "floral": 4, "white": 3 }
+        },
+        {
+          "id": "carpentry",
+          "label": "نجاری",
+          "scores": { "woody": 4, "smoky": 1 }
+        },
+        {
+          "id": "spice-shop",
+          "label": "عطاری",
+          "scores": { "spicy": 4, "amber": 1 }
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "text": "هوای دلخواهت کدومه؟",
+      "options": [
+        {
+          "id": "cool-morning",
+          "label": "صبح خنک",
+          "scores": { "aqua": 3, "citrus": 2 }
+        },
+        {
+          "id": "mild-evening",
+          "label": "عصر ملایم",
+          "scores": { "green": 3, "floral": 2, "clean": 1 }
+        },
+        {
+          "id": "warm-night",
+          "label": "شب گرم",
+          "scores": { "white": 3, "amber": 2 }
+        },
+        {
+          "id": "by-the-fire",
+          "label": "کنار آتیش",
+          "scores": { "smoky": 3, "spicy": 2 }
+        }
+      ]
+    },
+    {
+      "id": "treat",
+      "text": "آخر مهمونی چی برمی‌داری؟",
+      "options": [
+        {
+          "id": "black-coffee",
+          "label": "قهوهٔ تلخ",
+          "scores": { "smoky": 2, "woody": 1, "gourmand": -3 }
+        },
+        {
+          "id": "plain-tea",
+          "label": "چای ساده",
+          "scores": { "clean": 2, "green": 2, "gourmand": -1 }
+        },
+        {
+          "id": "chocolate",
+          "label": "یه تیکه شکلات",
+          "scores": { "gourmand": 3 }
+        },
+        {
+          "id": "two-pastries",
+          "label": "دو تا شیرینی",
+          "scores": { "gourmand": 3, "fruity": 2 }
+        }
+      ]
+    },
+    {
+      "id": "occasion",
+      "text": "این عطر رو کجا می‌زنی؟",
+      "options": [
+        {
+          "id": "work",
+          "label": "سر کار",
+          "scores": { "clean": 3, "citrus": 1 }
+        },
+        {
+          "id": "every-day",
+          "label": "هر روز",
+          "scores": { "aqua": 2, "green": 1, "fruity": 1 }
+        },
+        {
+          "id": "date",
+          "label": "قرار",
+          "scores": { "white": 3, "amber": 1 }
+        },
+        {
+          "id": "party",
+          "label": "مهمونی",
+          "scores": { "spicy": 2, "smoky": 2 }
+        }
+      ]
+    },
+    {
+      "id": "trace",
+      "text": "آخر شب چی روی لباست مونده باشه؟",
+      "options": [
+        {
+          "id": "wood",
+          "label": "بوی چوب",
+          "scores": { "woody": 3, "green": 1 }
+        },
+        {
+          "id": "clean-skin",
+          "label": "بوی تمیز پوست",
+          "scores": { "clean": 4, "aqua": 1 }
+        },
+        {
+          "id": "vanilla",
+          "label": "بوی وانیل",
+          "scores": { "gourmand": 3, "amber": 2 }
+        },
+        {
+          "id": "smoke-leather",
+          "label": "بوی دود و چرم",
+          "scores": { "smoky": 4 }
+        }
+      ]
+    },
+    {
+      "id": "dislike",
+      "text": "از چه بویی بدت میاد؟",
+      "optional": true,
+      "options": [
+        {
+          "id": "sweet",
+          "label": "شیرین",
+          "scores": { "gourmand": -6 },
+          "excludes": ["gourmand"]
+        },
+        {
+          "id": "flowers",
+          "label": "گل",
+          "scores": { "floral": -5, "white": -5 },
+          "excludes": ["floral", "white"]
+        },
+        {
+          "id": "smoke-leather",
+          "label": "دود و چرم",
+          "scores": { "smoky": -6 },
+          "excludes": ["smoky"]
+        },
+        {
+          "id": "none",
+          "label": "با همه‌شون خوبم",
+          "scores": {}
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "id": "bergamot",
+      "name": "ترنج",
+      "place": "top",
+      "scores": { "citrus": 3, "floral": 1 }
+    },
+    {
+      "id": "lemon",
+      "name": "لیمو",
+      "place": "top",
+      "scores": { "citrus": 3, "clean": 1 }
+    },
+    {
+      "id": "mandarin",
+      "name": "نارنگی",
+      "place": "top",
+      "scores": { "citrus": 1, "fruity": 3 }
+    },
+    {
+      "id": "grapefruit",
+      "name": "گریپ‌فروت",
+      "place": "top",
+      "scores": { "citrus": 2, "fruity": 1, "spicy": 1 }
+    },
+    {
+      "id": "mint",
+      "name": "نعناع",
+      "place": "top",
+      "scores": { "green": 3 }
+    },
+    {
+      "id": "sea-breeze",
+      "name": "نسیم دریا",
+      "place": "top",
+      "scores": { "aqua": 3 }
+    },
+    {
+      "id": "orange-blossom",
+      "name": "شکوفه پرتقال",
+      "place": "top",
+      "scores": { "white": 2, "citrus": 1, "floral": 1 }
+    },
+    {
+      "id": "rose",
+      "name": "رز",
+      "place": "heart",
+      "scores": { "floral": 3 }
+    },
+    {
+      "id": "jasmine",
+      "name": "یاس",
+      "place": "heart",
+      "scores": { "white": 3 }
+    },
+    {
+      "id": "violet",
+      "name": "بنفشه",
+      "place": "heart",
+      "scores": { "floral": 2, "fruity": 1, "clean": 1 }
+    },
+    {
+      "id": "iris",
+      "name": "زنبق",
+      "place": "heart",
+      "scores": { "clean": 3, "floral": 1 }
+    },
+    {
+      "id": "lavender",
+      "name": "اسطوخودوس",
+      "place": "heart",
+      "scores": { "green": 1, "clean": 2 }
+    },
+    {
+      "id": "green-tea",
+      "name": "چای سبز",
+      "place": "heart",
+      "scores": { "green": 3 }
+    },
+    {
+      "id": "rain",
+      "name": "باران",
+      "place": "heart",
+      "scores": { "aqua": 3 }
+    },
+    {
+      "id": "pine",
+      "name": "کاج",
+      "place": "heart",
+      "scores": { "woody": 3, "green": 1 }
+    },
+    {
+      "id": "saffron",
+      "name": "زعفران",
+      "place": "heart",
+      "scores": { "spicy": 3, "amber": 1 }
+    },
+    {
+      "id": "coffee",
+      "name": "قهوه",
+      "place": "heart",
+      "scores": { "gourmand": 2, "smoky": 1 }
+    },
+    {
+      "id": "cedar",
+      "name": "سدر",
+      "place": "base",
+      "scores": { "woody": 3 }
+    },
+    {
+      "id": "sandalwood",
+      "name": "چوب صندل",
+      "place": "base",
+      "scores": { "woody": 1, "clean": 2 }
+    },
+    {
+      "id": "vetiver",
+      "name": "وتیور",
+      "place": "base",
+      "scores": { "woody": 2, "green": 2 }
+    },
+    {
+      "id": "amber",
+      "name": "کهربا",
+      "place": "base",
+      "scores": { "amber": 3 }
+    },
+    {
+      "id": "vanilla",
+      "name": "وانیل",
+      "place": "base",
+      "scores": { "gourmand": 2, "amber": 1 }
+    },
+    {
+      "id": "cocoa",
+      "name": "کاکائو",
+      "place": "base",
+      "scores": { "gourmand": 3 }
+    },
+    {
+      "id": "incense",
+      "name": "بخور",
+      "place": "base",
+      "scores": { "smoky": 3, "spicy": 1 }
+    }
+  ]
+}
