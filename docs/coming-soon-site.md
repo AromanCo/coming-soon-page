@@ -14,8 +14,36 @@ and profit sharing are deliberately absent.
 | `/save` | The number, once. Every failure keeps the perfume and says so. |
 | `/card` | Story and post pictures, sharing, code and QR. |
 | `/c/[code]` | What a friend sees. Not indexed. |
+| `/c/[code]/picture` | Only the card's picture, to download. A Mini App sends people here. Not indexed. |
 | `/privacy` | What is stored, in the site and in the bots. |
+| `/mini/telegram`, `/mini/bale` | The same screens inside Telegram and Bale. Not indexed. |
 | `/scent-quest` | Redirects to `/quiz`. `/scent-quest/result/[slug]` still opens results shared from the first quiz. |
+
+## The Mini App
+
+A bot in Telegram or Bale opens `/mini/telegram` or `/mini/bale`. Every screen of
+the site also lives under these two addresses, so there is one quiz, one bottle
+and one database. The bots themselves are in the private `aroman-bots` repository.
+
+`src/lib/mini-app` speaks to the messenger: full height, colours, its back button,
+sharing to a chat, and links that have to leave it. `navigation.tsx` keeps a
+visitor under the address they came in by. Opened in an ordinary browser, these
+addresses behave like the site.
+
+- **Telegram** is spoken to through its
+  [web events](https://core.telegram.org/api/web-events), without the script on
+  `telegram.org`, which many people in Iran cannot load.
+- **Bale** needs [its own script](https://docs.bale.ai/miniapp), loaded only
+  under `/mini/bale`.
+- A messenger does not save a file made by a page, so the download button opens
+  `/c/[code]/picture` in the phone's browser.
+- The messenger puts the visitor's name and id in the page's address after `#`.
+  The site neither sends them to the server nor stores them. Before anything
+  trusts them, the server has to check their signature with the bot's token.
+
+The `/mini/` location in `deploy/nginx/aroman-afra.conf.example` has to be on the
+server. Without it Bale's script is blocked, and the web versions of both
+messengers show an empty frame.
 
 ## The bottle
 

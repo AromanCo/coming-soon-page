@@ -7,7 +7,7 @@
  * Uses Chrome or Chromium from CHROME_PATH. It saves perfumes under made-up
  * numbers, so point it only at a local or throwaway database.
  */
-/* global URL, document, HTMLCanvasElement, innerWidth, innerHeight, localStorage, scrollTo, sessionStorage */
+/* global URL, document, getComputedStyle, HTMLCanvasElement, innerWidth, innerHeight, localStorage, scrollTo, sessionStorage, window */
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import process from "node:process";
@@ -24,13 +24,19 @@ const test = (name, run) => cases.push({ name, run });
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome",
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  args: [
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--ignore-gpu-blocklist",
+    // Lets a pretend messenger on the web show the site from this computer.
+    "--disable-features=LocalNetworkAccessChecks",
+  ],
 });
 
 /** The windows each case opened, closed when it ends so they do not pile up. */
 const opened = new AsyncLocalStorage();
 let visitor = part * 80;
-const uniquePhone = () => `0912${String(Date.now()).slice(-5)}${String(visitor).padStart(2, "0")}`;
+const uniquePhone = () => `0912${String(Date.now()).slice(-5)}${String(visitor % 100).padStart(2, "0")}`;
 
 /** A visitor of their own: separate storage, and an address of their own for the limits. */
 async function visit(path, { width = 390, height = 844, store = {}, script, scriptValue, ...options } = {}) {
@@ -542,6 +548,191 @@ for (const [what, missing] of [
       for (let i = 0; i < data.length; i += 400) if (data[i] - data[i + 2] > 60) count++;
       return count > 50;
     });
+    assert.deepEqual(page.problems, []);
+  });
+}
+
+/** Stands in for the Telegram app: keeps what the page asks of it. */
+const telegramApp = () => {
+  window.asked = [];
+  window.TelegramWebviewProxy = {
+    postEvent: (event, data) => window.asked.push([event, JSON.parse(data)]),
+  };
+};
+const asked = (page, event) =>
+  page.evaluate((wanted) => window.asked.filter(([name]) => name === wanted).map(([, data]) => data), event);
+const telegramSays = (page, event, data) =>
+  page.evaluate(([name, value]) => window.Telegram.WebView.receiveEvent(name, value), [event, data]);
+const LAUNCH = "#tgWebAppData=user%3Dsecret-user%26hash%3Dabc&tgWebAppVersion=8.0&tgWebAppPlatform=android";
+
+test("Telegram: home to card, its own back button, sharing and the picture", async () => {
+  const page = await visit("/mini/telegram", { script: telegramApp });
+  const requests = [];
+  page.on("request", (request) => requests.push(request.url() + (request.postData() ?? "")));
+  await page.goto(`${BASE}/mini/telegram${LAUNCH}`);
+  await page.reload();
+  await page.locator("h1").first().waitFor();
+  await page.waitForFunction(() => window.asked.length > 0);
+  for (const event of ["web_app_ready", "web_app_expand"]) assert.equal((await asked(page, event)).length, 1, event);
+  assert.deepEqual(await asked(page, "web_app_setup_swipe_behavior"), [{ allow_vertical_swipe: false }]);
+  assert.deepEqual((await asked(page, "web_app_setup_back_button")).at(-1), { is_visible: false });
+
+  await main(page).click();
+  await at(page, "/mini/telegram/make");
+  assert.deepEqual((await asked(page, "web_app_setup_back_button")).at(-1), { is_visible: true });
+  await name(page).fill("باران");
+  await page.getByRole("button", { name: "نگهش دار" }).click();
+  await at(page, "/mini/telegram/save");
+  await page.locator("[name=phone]").fill(uniquePhone());
+  await page.getByRole("button", { name: "نگهش دار" }).click();
+  await at(page, "/mini/telegram/card");
+  const { code } = (await stored(page)).ticket;
+
+  await page.getByRole("button", { name: "بفرستش" }).click();
+  const [{ path_full: share }] = await asked(page, "web_app_open_tg_link");
+  assert.ok(share.startsWith("/share/url?url=") && !share.includes("+"), share);
+  const shared = new URL(share, "https://t.me").searchParams;
+  assert.ok(shared.get("url").endsWith(`/c/${code}`));
+  assert.equal(shared.get("text"), "«باران». خودم ساختمش.");
+
+  await page.getByRole("radio", { name: "پست" }).click();
+  await page.locator(".story.post img").waitFor();
+  await page.getByRole("button", { name: "دانلود پست" }).click();
+  const [{ url }] = await asked(page, "web_app_open_link");
+  assert.ok(url.endsWith(`/c/${code}/picture?shape=post`), url);
+
+  await telegramSays(page, "back_button_pressed");
+  await at(page, "/mini/telegram/make");
+  await telegramSays(page, "back_button_pressed");
+  await at(page, "/mini/telegram");
+  assert.deepEqual((await asked(page, "web_app_setup_back_button")).at(-1), { is_visible: false });
+  assert.ok(!requests.some((request) => request.includes("secret-user")), "launch data stays in the page");
+  assert.deepEqual(page.problems, []);
+
+  const browserPage = await visit(new URL(url).pathname + new URL(url).search);
+  const [file] = await Promise.all([
+    browserPage.waitForEvent("download"),
+    browserPage.getByRole("button", { name: "دانلود پست" }).click(),
+  ]);
+  assert.equal(file.suggestedFilename(), `aroman-${code}-post.jpg`);
+  assert.deepEqual(browserPage.problems, []);
+});
+
+test("Telegram: back goes through the quiz, links leave through the app, edges are kept clear", async () => {
+  const page = await visit("/mini/telegram", { script: telegramApp });
+  await page.locator(".help").click();
+  await at(page, "/mini/telegram/quiz");
+  await answerAll(page, [SIX.place, SIX.shop]);
+  assert.match(await words(page), /سؤال ۳ از ۷/u);
+  await telegramSays(page, "back_button_pressed");
+  await page.getByText("سؤال ۲ از ۷").waitFor();
+  await telegramSays(page, "back_button_pressed");
+  await page.getByText("سؤال ۱ از ۷").waitFor();
+  await telegramSays(page, "back_button_pressed");
+  await at(page, "/mini/telegram");
+
+  await page.getByRole("link", { name: "تلگرام" }).click();
+  await page.getByRole("link", { name: "اینستاگرام" }).click();
+  assert.deepEqual(await asked(page, "web_app_open_tg_link"), [{ path_full: "/aroman_perfume" }]);
+  assert.match((await asked(page, "web_app_open_link"))[0].url, /^https:\/\/www\.instagram\.com\//u);
+
+  const space = () => page.evaluate(() => getComputedStyle(document.querySelector(".dock")).paddingBottom);
+  assert.equal(await space(), "16px");
+  await telegramSays(page, "safe_area_changed", { top: 0, bottom: 34, left: 0, right: 0 });
+  assert.equal(await space(), "34px");
+  assert.deepEqual(page.problems, []);
+});
+
+test("Telegram: a retaken quiz leaves no dead step behind", async () => {
+  const page = await visit("/mini/telegram", { script: telegramApp, store: quizAt(7, SIX) });
+  await page.goto(`${BASE}/mini/telegram/quiz/result`);
+  await page.getByRole("button", { name: "دوباره آزمون بدم" }).click();
+  await at(page, "/mini/telegram/quiz");
+  await telegramSays(page, "back_button_pressed");
+  await at(page, "/mini/telegram");
+});
+
+/** A messenger's web client: another site that shows the Mini App in a frame. */
+async function framed(client, path, { script } = {}) {
+  const page = await visit("/privacy", { script });
+  await page.route(`${client}/**`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<h1>client</h1><script>
+        window.asked = [];
+        addEventListener("message", ({ data }) => { const { eventType, eventData } = JSON.parse(data); asked.push([eventType, eventData]); });
+        window.say = (eventType, eventData) => document.querySelector("iframe").contentWindow.postMessage(JSON.stringify({ eventType, eventData }), "*");
+      </script><iframe src="${BASE}${path}" style="width:390px;height:700px;border:0"></iframe>`,
+    }),
+  );
+  await page.goto(`${client}/`);
+  const app = page.frames().find((frame) => frame.parentFrame());
+  await app.locator("h1").first().waitFor();
+  return { page, app };
+}
+
+test("Telegram on the web: works in its frame, even where the browser keeps storage shut", async () => {
+  const { page, app } = await framed("https://web.telegram.org", `/mini/telegram${LAUNCH}`, {
+    script: () => {
+      if (window.parent === window) return;
+      Object.defineProperty(window, "localStorage", { get() { throw new Error("storage is shut"); } });
+    },
+  });
+  await page.waitForFunction(() => window.asked.some(([event]) => event === "web_app_ready"));
+  const entries = await page.evaluate(() => window.history.length);
+  await app.locator("main .btn").first().click();
+  await app.waitForURL(`${BASE}/mini/telegram/make`);
+  await app.locator("#perfume-name").fill("باران");
+  assert.deepEqual((await asked(page, "web_app_setup_back_button")).at(-1), { is_visible: true });
+  await page.evaluate(() => window.say("back_button_pressed"));
+  await app.waitForURL(`${BASE}/mini/telegram`);
+  assert.equal(await page.evaluate(() => window.history.length), entries, "the client's own history is left alone");
+  assert.equal(await app.locator("#perfume-name").inputValue(), "باران");
+});
+
+/** Stands in for the script that Bale serves. */
+const BALE = `
+  window.asked = [];
+  const note = (name) => (value) => asked.push([name, value]);
+  const presses = new Set();
+  window.pressBack = () => presses.forEach((run) => run());
+  window.Bale = { WebApp: {
+    isMiniAppSupported: location.hash.includes("tgWebAppVersion"),
+    ready: note("ready"), expand: note("expand"), setHeaderColor: note("color"), openLink: note("open"),
+    BackButton: { show: () => note("back")(true), hide: () => note("back")(false), onClick: (run) => presses.add(run), offClick: (run) => presses.delete(run) },
+  } };`;
+
+for (const [where, hash] of [["Bale", LAUNCH], ["Bale's address in an ordinary browser", ""]]) {
+  test(`${where}: the same screens`, async () => {
+    const page = await visit("/privacy");
+    await page.route("https://tapi.bale.ai/miniapp.js", (route) =>
+      route.fulfill({ contentType: "text/javascript", body: BALE }),
+    );
+    await page.goto(`${BASE}/mini/bale${hash}`);
+    await main(page).click();
+    await at(page, "/mini/bale/make");
+    await name(page).fill("باران");
+    await page.getByRole("button", { name: "نگهش دار" }).click();
+    await at(page, "/mini/bale/save");
+    await page.locator("[name=phone]").fill(uniquePhone());
+    await page.getByRole("button", { name: "نگهش دار" }).click();
+    await at(page, "/mini/bale/card");
+    const download = page.getByRole("button", { name: "دانلود استوری" });
+
+    if (hash) {
+      assert.equal((await asked(page, "ready")).length, 1);
+      await page.getByRole("button", { name: "بفرستش" }).click();
+      assert.match((await asked(page, "open"))[0], /^https:\/\/ble\.ir\/share\?url=.+%2Fc%2FARM-.+&text=/u);
+      await download.click();
+      assert.match((await asked(page, "open"))[1], /\/c\/ARM-[^/]+\/picture\?shape=story$/u);
+      assert.deepEqual((await asked(page, "back")).at(-1), true);
+      await page.evaluate(() => window.pressBack());
+      await at(page, "/mini/bale/make");
+    } else {
+      const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
+      assert.match(file.suggestedFilename(), /-story\.jpg$/u);
+      assert.deepEqual(await page.evaluate(() => window.asked), []);
+    }
     assert.deepEqual(page.problems, []);
   });
 }
