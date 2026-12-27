@@ -87,10 +87,8 @@ test("direct image permission scope, privacy disclosure, and Nginx CSP candidate
   assert.match(manifest.remoteCatalogEmbedding.permissionStatus,/Owner-confirmed/);
   assert.match(manifest.remoteCatalogEmbedding.scope,/existing catalog URLs on AROMAN only/);
   assert.equal(manifest.remoteCatalogEmbedding.excludedProductIds["14185"].includes("edition"),true);
-  assert.ok(privacy.includes("atrafshan.net"));
-  assert.ok(privacy.includes("Referer"));
-  assert.ok(privacy.includes("CORS ناشناس"));
-  assert.ok(privacy.includes("شبکه")&&privacy.includes("زمان درخواست"));
+  // The website no longer shows catalog perfumes, so it must not claim to load their images.
+  assert.ok(!privacy.includes("atrafshan.net"));
   const nginxCsp=nginx.match(/Content-Security-Policy "([^"]+)"/)[1];
   assert.equal(nginxCsp,"img-src 'self' data: https://atrafshan.net","candidate is limited to image loading, matching the observed absence of a production CSP");
 });
