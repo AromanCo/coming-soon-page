@@ -6,7 +6,7 @@ class RequestBodyTooLargeError extends Error {}
 
 /** The visitor's data is personal, so no answer may be kept by a cache. */
 export function jsonResponse(
-  body: Record<string, string>,
+  body: object,
   status: number,
   headers: HeadersInit = {},
 ) {

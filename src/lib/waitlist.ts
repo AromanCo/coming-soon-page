@@ -1,8 +1,8 @@
 import "server-only";
 
 import { createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { Pool, type PoolConfig } from "pg";
+import { readSecret } from "./server-secret";
 
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX_ATTEMPTS = 5;
@@ -13,21 +13,6 @@ declare global {
 
 export function isWaitlistConfigured() {
   return Boolean(databaseConfigAvailable() && readSecret("WAITLIST_HASH_SECRET"));
-}
-
-function readSecret(name: "DATABASE_PASSWORD" | "WAITLIST_HASH_SECRET") {
-  const inlineValue = process.env[name]?.trim();
-  if (inlineValue) return inlineValue;
-
-  const secretFile = process.env[`${name}_FILE`]?.trim();
-  if (!secretFile) return undefined;
-
-  try {
-    const fileValue = readFileSync(secretFile, "utf8").trim();
-    return fileValue || undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 function databaseConfigAvailable() {

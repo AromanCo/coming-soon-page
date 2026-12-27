@@ -138,8 +138,22 @@ test("perfumes are kept, changed and shown", { skip: enabled ? false : "Docker i
     psql("TRUNCATE TABLE waitlist_rate_limits");
   });
 
-  await t.test("deleting a number deletes its perfumes", () => {
+  await t.test("a Telegram account has one perfume, the last, and can be untied", () => {
+    const codes = psql("SELECT p.code FROM coming_soon_perfumes p JOIN waitlist_subscriptions s ON s.id = p.subscription_id WHERE s.phone_e164 = '+989120000031' ORDER BY p.saved_at").split("\n");
+    const link = (account, code) => psql(`SELECT aroman_link_telegram(${account}, '${code}', TRUE)`);
+    const kept = () => psql("SELECT string_agg(telegram_user_id || ':' || code, ',' ORDER BY telegram_user_id) FROM aroman_telegram_perfumes(ARRAY[7000000001, 7000000002, 7000000003])");
+    for (const code of codes) link(7_000_000_001, code);
+    link(7_000_000_002, codes[0]);
+    link(7_000_000_003, "ARM-22222");
+    assert.equal(kept(), `7000000001:${codes.at(-1)},7000000002:${codes[0]}`);
+    psql("SELECT aroman_forget_telegram(7000000002)");
+    assert.equal(kept(), `7000000001:${codes.at(-1)}`);
+    assert.equal(psql(`SELECT count(*) FROM coming_soon_perfumes WHERE code = '${codes[0]}'`), "1", "the perfume stays with its number");
+  });
+
+  await t.test("deleting a number deletes its perfumes, and their Telegram accounts", () => {
     psql("DELETE FROM waitlist_subscriptions WHERE phone_e164 LIKE '+98912000003_'");
     assert.equal(psql(`SELECT count(*) FROM coming_soon_perfumes WHERE code = '${first.body.code}'`), "0");
+    assert.equal(psql("SELECT count(*) FROM coming_soon_telegram_perfumes WHERE telegram_user_id = 7000000001"), "0");
   });
 });

@@ -16,7 +16,7 @@ export const sentence = (mix: Mix) =>
     end: index < PLACES.length - 1 ? "،" : ".",
   }));
 
-export const noteNames = (mix: Mix) => PLACES.map((place) => noteOf(mix[place]).name).join("، ");
+export const noteNames = (mix: Pick<Mix, Place>) => PLACES.map((place) => noteOf(mix[place]).name).join("، ");
 
 /**
  * Families only help someone find a note faster. They are a first proposal and

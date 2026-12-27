@@ -70,6 +70,7 @@ test("web-only release builds forward every public build setting without secrets
     ["NEXT_PUBLIC_PRIVACY_EMAIL", "$NEXT_PUBLIC_PRIVACY_EMAIL"],
     ["NEXT_PUBLIC_INSTAGRAM_URL", "${NEXT_PUBLIC_INSTAGRAM_URL:-}"],
     ["NEXT_PUBLIC_TELEGRAM_URL", "${NEXT_PUBLIC_TELEGRAM_URL:-}"],
+    ["NEXT_PUBLIC_TELEGRAM_BOT", "${NEXT_PUBLIC_TELEGRAM_BOT:-}"],
     ["NEXT_PUBLIC_LINKEDIN_URL", "${NEXT_PUBLIC_LINKEDIN_URL:-}"],
   ];
   for (const [name, value] of publicArguments) {

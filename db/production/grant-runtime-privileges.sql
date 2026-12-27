@@ -12,6 +12,8 @@ SELECT format('REVOKE ALL ON TABLE coming_soon_daily_counts FROM %I', :'app_user
 \gexec
 SELECT format('REVOKE ALL ON SEQUENCE coming_soon_perfumes_id_seq FROM %I', :'app_user')
 \gexec
+SELECT format('REVOKE ALL ON TABLE coming_soon_telegram_perfumes FROM %I', :'app_user')
+\gexec
 
 CREATE OR REPLACE FUNCTION public.aroman_register_rate_limit(p_ip_hash TEXT)
 RETURNS BOOLEAN
@@ -94,6 +96,21 @@ SELECT format(
 \gexec
 SELECT format(
   'GRANT EXECUTE ON FUNCTION public.aroman_read_perfume(TEXT) TO %I',
+  :'app_user'
+)
+\gexec
+SELECT format(
+  'GRANT EXECUTE ON FUNCTION public.aroman_link_telegram(BIGINT, TEXT, BOOLEAN) TO %I',
+  :'app_user'
+)
+\gexec
+SELECT format(
+  'GRANT EXECUTE ON FUNCTION public.aroman_telegram_perfumes(BIGINT[]) TO %I',
+  :'app_user'
+)
+\gexec
+SELECT format(
+  'GRANT EXECUTE ON FUNCTION public.aroman_forget_telegram(BIGINT) TO %I',
   :'app_user'
 )
 \gexec

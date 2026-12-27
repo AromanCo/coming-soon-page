@@ -10,6 +10,7 @@ import { normalizeIranianMobile } from "@/lib/iranian-mobile";
 import { NOTES } from "@/lib/perfume/catalog";
 import { parsePerfume } from "@/lib/perfume/model";
 import { countEvent, savePerfume, withinLimit } from "@/lib/perfume/repository";
+import { linkPerfume, readAccount, readContact } from "@/lib/telegram/accounts";
 import { hashNetworkIdentifier, isWaitlistConfigured } from "@/lib/waitlist";
 
 export const runtime = "nodejs";
@@ -26,7 +27,17 @@ export async function POST(request: Request) {
 
   if (typeof payload.website === "string" && payload.website.length > 0) return invalidRequest();
 
-  const phoneE164 = typeof payload.phone === "string" ? normalizeIranianMobile(payload.phone) : null;
+  // Inside Telegram the number can come from Telegram itself, signed.
+  const contact = readContact(payload.contact);
+  if (payload.contact !== undefined && !contact) {
+    return jsonResponse(
+      { code: "CONTACT_NOT_CONFIRMED", message: "شماره‌ت از تلگرام نرسید. همین‌جا بنویسش." },
+      400,
+    );
+  }
+
+  const phone = contact ? contact.phone : payload.phone;
+  const phoneE164 = typeof phone === "string" ? normalizeIranianMobile(phone) : null;
   if (!phoneE164) {
     return jsonResponse(
       { code: "INVALID_PHONE", message: "این شماره درست نیست. یه نگاه دیگه بهش بنداز." },
@@ -58,6 +69,14 @@ export async function POST(request: Request) {
       perfume,
     });
     await countEvent("perfume_save").catch(() => undefined);
+
+    // The perfume is kept either way; the bot only does not know whose it is.
+    const account = contact?.account ?? readAccount(payload.telegram);
+    if (account) {
+      await linkPerfume(account, saved.code, contact !== null).catch((error: unknown) =>
+        console.error("Telegram link failed", { code: databaseErrorCode(error) }),
+      );
+    }
 
     return jsonResponse(saved, 201);
   } catch (error) {
