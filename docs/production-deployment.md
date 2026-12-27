@@ -326,17 +326,19 @@ writes, preserve the failed database, and follow an approved recovery plan.
 Install GnuPG, `flock` (util-linux), and optionally rclone from trusted Ubuntu
 packages. Copy `deploy/backup/backup.env.example` to `/etc/aroman/backup.env`,
 create a long independent passphrase at `/etc/aroman/backup-passphrase`, set
-both files to root:root `0600`, and configure an encrypted/off-server rclone
-destination if available. Restrict provider credentials to the backup prefix.
+both files to root:root `0600`, set `AROMAN_DB_PROJECT=aroman-production`, and
+configure an encrypted/off-server rclone destination if available. Restrict
+provider credentials to the backup prefix.
 
-Install the four systemd units/timers from `deploy/systemd/`, run
+Install the four systemd units/timers from `deploy/systemd/` with the path of
+this checkout in both `ExecStart` lines, run
 `systemctl daemon-reload`, enable both timers, and manually run each service
 once. The daily backup creates a PostgreSQL custom-format dump, encrypts it with
 AES-256 through GnuPG, validates decryption, optionally copies it off-server,
 and applies configurable local retention. The named Docker volume is not a
 backup.
 
-The monthly verification decrypts the newest backup into a uniquely named,
+The weekly verification decrypts the newest backup into a uniquely named,
 isolated `aroman_restore_verify_*` database, checks required tables, prints no
 phone values, and drops only that verification database. Monitor failures:
 

@@ -335,8 +335,7 @@ openssl rand -hex 32 >"$temp_dir/backup-passphrase"
 chmod 0600 "$temp_dir/backup-passphrase"
 mkdir -p "$temp_dir/backups"
 cat >"$temp_dir/backup.env" <<EOF
-AROMAN_APP_DIR=$repo_dir
-AROMAN_ENV_FILE=$env_file
+AROMAN_DB_PROJECT=$test_project
 AROMAN_BACKUP_DIR=$temp_dir/backups
 AROMAN_BACKUP_PASSPHRASE_FILE=$temp_dir/backup-passphrase
 AROMAN_BACKUP_RETENTION_DAYS=7

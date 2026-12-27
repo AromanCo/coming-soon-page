@@ -1,33 +1,10 @@
 #!/usr/bin/env bash
+# Makes one encrypted backup of the database and removes the expired ones.
 set -Eeuo pipefail
 umask 077
 
-config_file=${AROMAN_BACKUP_CONFIG:-/etc/aroman/backup.env}
-if [[ ! -r "$config_file" ]]; then
-  echo "Backup configuration is not readable: $config_file" >&2
-  exit 1
-fi
-
-# This file is administrator-controlled (root:root 0600) and may define only
-# the documented AROMAN_BACKUP_* paths and settings.
-# shellcheck disable=SC1090
-source "$config_file"
-
-: "${AROMAN_APP_DIR:?Set AROMAN_APP_DIR}"
-: "${AROMAN_ENV_FILE:?Set AROMAN_ENV_FILE}"
-: "${AROMAN_BACKUP_DIR:?Set AROMAN_BACKUP_DIR}"
-: "${AROMAN_BACKUP_PASSPHRASE_FILE:?Set AROMAN_BACKUP_PASSPHRASE_FILE}"
-: "${AROMAN_BACKUP_RETENTION_DAYS:=30}"
-: "${AROMAN_BACKUP_REMOTE:=}"
-
-if [[ ! "$AROMAN_BACKUP_RETENTION_DAYS" =~ ^[1-9][0-9]*$ ]]; then
-  echo "AROMAN_BACKUP_RETENTION_DAYS must be a positive integer" >&2
-  exit 1
-fi
-if [[ ! -s "$AROMAN_BACKUP_PASSPHRASE_FILE" ]]; then
-  echo "Backup encryption passphrase file is missing or empty" >&2
-  exit 1
-fi
+# shellcheck source=scripts/backup-common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/backup-common.sh"
 
 mkdir -p "$AROMAN_BACKUP_DIR"
 chmod 0700 "$AROMAN_BACKUP_DIR"
@@ -52,18 +29,17 @@ on_exit() {
 }
 trap on_exit EXIT
 
-cd "$AROMAN_APP_DIR"
-docker compose --env-file "$AROMAN_ENV_FILE" -f compose.prod.yaml exec -T db \
-  sh -ec '
-    export PGPASSWORD="$(cat /run/secrets/db_migration_password)"
-    exec pg_dump \
-      --username "$POSTGRES_MIGRATION_USER" \
-      --dbname "$POSTGRES_DB" \
-      --format=custom \
-      --compress=6 \
-      --no-owner \
-      --no-privileges
-  ' | gpg \
+# shellcheck disable=SC2016
+in_db '
+  export PGPASSWORD="$(cat /run/secrets/db_migration_password)"
+  exec pg_dump \
+    --username "$POSTGRES_MIGRATION_USER" \
+    --dbname "$POSTGRES_DB" \
+    --format=custom \
+    --compress=6 \
+    --no-owner \
+    --no-privileges
+' </dev/null | gpg \
     --batch \
     --yes \
     --symmetric \
@@ -72,14 +48,14 @@ docker compose --env-file "$AROMAN_ENV_FILE" -f compose.prod.yaml exec -T db \
     --passphrase-file "$AROMAN_BACKUP_PASSPHRASE_FILE" \
     --output "$partial_path"
 
-gpg \
-  --batch \
-  --quiet \
-  --decrypt \
-  --pinentry-mode loopback \
-  --passphrase-file "$AROMAN_BACKUP_PASSPHRASE_FILE" \
-  --output /dev/null \
-  "$partial_path"
+# Decrypt all of it again, and make sure that the people and their perfumes are in it.
+contents=$(decrypt_backup "$partial_path" | in_db 'pg_restore --list && cat >/dev/null')
+for table in waitlist_subscriptions coming_soon_perfumes; do
+  [[ "$contents" == *"TABLE DATA public $table "* ]] || {
+    echo "The backup does not contain $table" >&2
+    exit 1
+  }
+done
 
 mv -- "$partial_path" "$final_path"
 
@@ -91,9 +67,12 @@ if [[ -n "$AROMAN_BACKUP_REMOTE" ]]; then
   rclone copyto "$final_path" "${AROMAN_BACKUP_REMOTE%/}/$(basename "$final_path")"
 fi
 
+# Only a run that made a new backup gets here, so failures never use up the old ones.
 find "$AROMAN_BACKUP_DIR" \
   -maxdepth 1 \
   -type f \
   -name 'aroman-postgres-*.dump.gpg' \
   -mtime "+$AROMAN_BACKUP_RETENTION_DAYS" \
   -delete
+
+echo "Backup saved: $final_path ($(du -h "$final_path" | cut -f1))"

@@ -7,7 +7,7 @@ After=docker.service
 Type=oneshot
 User=root
 Environment=AROMAN_BACKUP_CONFIG=/etc/aroman/backup.env
-ExecStart=/opt/aroman/app/scripts/verify-latest-backup.sh
+ExecStart=/root/dev/aroman/coming-soon-page/scripts/verify-latest-backup.sh
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7

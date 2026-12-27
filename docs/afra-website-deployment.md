@@ -14,10 +14,8 @@ The Git checkout is `/root/dev/aroman/coming-soon-page`. The Compose project
 is `aroman-afra`. It owns one PostgreSQL volume and three services, with
 Next.js listening on host loopback port 3027 and PostgreSQL on an internal
 Docker network. Caddy and bot workers are outside this project. The existing
-Sweden deployment and Telegram tunnel are outside this procedure. Automated
-backups are intentionally deferred because this installation currently contains
-no critical production data. Reassess backup and restore before accepting real
-waitlist data.
+Sweden deployment and Telegram tunnel are outside this procedure. The
+site keeps real phone numbers, so turn on [the backups](#backups) with it.
 
 ## Check out the approved release on AFRA
 
@@ -196,6 +194,53 @@ before retrying. PostgreSQL's entrypoint only runs initialization scripts on
 an empty data directory. A failed initialization can leave a partially
 initialized volume. Repair the bootstrap before retrying or reset the new
 volume only after explicitly confirming that it is the disposable AFRA volume.
+
+## Backups
+
+Run this once as root, while the site is running. It creates
+`/etc/aroman/backup.env` and a random passphrase if they do not exist, proves one
+backup and one restore, and only then turns on the timers:
+
+```bash
+bash /root/dev/aroman/coming-soon-page/scripts/install-backups.sh
+```
+
+- **Every night at 02:20**, `aroman-backup.timer` writes an AES-256 encrypted dump to
+  `/var/backups/aroman`, opens it again and checks that the numbers and the
+  perfumes are in it. Files are removed after 28 days, only when a new backup
+  has succeeded.
+- **Every Sunday at 04:20**, `aroman-backup-verify.timer` restores the newest backup into a
+  temporary database and compares its totals with the live one. It also fails
+  when the newest backup is older than two days.
+
+Both use the time zone of the server. Nothing sends a message when they fail, so look now and then:
+
+```bash
+systemctl list-timers 'aroman-backup*'; systemctl --failed; ls -lh /var/backups/aroman
+```
+
+**Keep a copy outside the server.** On your own computer, with GnuPG and rsync,
+run this every week. The first run also fetches the passphrase. It says so when
+the server has stopped making backups:
+
+```bash
+scripts/fetch-backups.sh root@SERVER
+```
+
+### Recover on a new server
+
+Install as usual, with new credentials, but start only the database. Copy the
+backup and the passphrase to the server, install `/etc/aroman/backup.env` from
+the example, and restore before the site starts for the first time:
+
+```bash
+"${compose[@]}" up -d --wait --pull never db
+scripts/restore-postgres-backup.sh /path/to/aroman-postgres-DATE.dump.gpg --new-server
+"${compose[@]}" up -d --wait --wait-timeout 180 --pull never --no-build
+```
+
+The restore refuses a database that already has tables. The start afterwards
+runs the migrations and gives the application its rights again.
 
 ## Waitlist activation is separate
 

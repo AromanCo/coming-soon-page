@@ -1,8 +1,8 @@
 [Unit]
-Description=Monthly AROMAN PostgreSQL restore-verification schedule
+Description=Weekly AROMAN PostgreSQL restore-verification schedule
 
 [Timer]
-OnCalendar=Sun *-*-01..07 04:20:00
+OnCalendar=Sun *-*-* 04:20:00
 RandomizedDelaySec=30m
 Persistent=true
 Unit=aroman-backup-verify.service
