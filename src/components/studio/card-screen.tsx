@@ -131,17 +131,22 @@ function useCardPicture(perfume: Perfume, qr: QrPicture, format: CardFormat) {
 
   useEffect(() => {
     let here = true;
-    const draw = () => {
-      if (!here) return;
-      canvas.current = drawCard(perfume, qr, format);
-      setSource(canvas.current?.toDataURL("image/jpeg", 0.94) ?? "");
+    let latest = 0;
+    const draw = async () => {
+      const turn = ++latest;
+      const drawn = await drawCard(perfume, qr, format);
+      if (!here || turn !== latest) return;
+      canvas.current = drawn;
+      setSource(drawn?.toDataURL("image/jpeg", 0.94) ?? "");
     };
     let leave = () => {};
     void Promise.all([
       document.fonts.load('400 40px "Noto Nastaliq Urdu"', "خ"),
       document.fonts.load('250 40px "Vazirmatn Variable"', "خ"),
     ]).finally(() => {
-      if (here) leave = bottle.subscribe(draw);
+      if (!here) return;
+      leave = bottle.subscribe(() => void draw());
+      void bottle.sharpen();
     });
     return () => {
       here = false;

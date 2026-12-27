@@ -354,7 +354,7 @@ WHERE window_start < NOW() - INTERVAL '7 days';
 ~~~text
 src/app/                 Pages, API routes and site.css
 src/components/studio/   Every screen, the bottle's stage, toasts and controls
-src/lib/bottle/          Colours, WebGL renderer, light, label and card picture
+src/lib/bottle/          Colours, painter (in a worker), light, label and card picture
 src/lib/perfume/         Notes, words, browser storage, codes and database access
 src/lib/scent-quiz/      The seven-question quiz: data, result and session
 src/lib/scent-quest/     The first quiz; only the Telegram and Bale bots use it

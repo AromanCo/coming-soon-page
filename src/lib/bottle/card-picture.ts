@@ -2,7 +2,7 @@ import type { Perfume } from "../perfume/model";
 import type { QrPicture } from "../qr";
 import { PAGE, liquidOf } from "./colour";
 import { LABEL, NAME_FONT, nameSize } from "./label";
-import { BOTTLE_RATIO, bottle } from "./renderer";
+import { BOTTLE_RATIO, MAX_WIDTH, bottle } from "./renderer";
 
 export type CardFormat = "story" | "post";
 
@@ -15,7 +15,7 @@ const WIDTH = 1080;
 const MARGIN = 72;
 
 /** The picture people share: the bottle, its name and a QR. Never the phone number. */
-export function drawCard(perfume: Perfume, qr: QrPicture, format: CardFormat) {
+export async function drawCard(perfume: Perfume, qr: QrPicture, format: CardFormat) {
   const layout = LAYOUT[format];
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
@@ -24,9 +24,7 @@ export function drawCard(perfume: Perfume, qr: QrPicture, format: CardFormat) {
   if (!context) return null;
 
   const picture = document.createElement("canvas");
-  picture.width = 1750;
-  picture.height = Math.round(1750 * BOTTLE_RATIO);
-  bottle.draw(picture, liquidOf(perfume));
+  await bottle.draw(picture, liquidOf(perfume), { width: MAX_WIDTH });
 
   context.fillStyle = PAGE;
   context.fillRect(0, 0, WIDTH, layout.height);

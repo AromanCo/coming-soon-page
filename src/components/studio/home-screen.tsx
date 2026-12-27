@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { liquidOf } from "@/lib/bottle/colour";
-import { bottle, fitCanvas } from "@/lib/bottle/renderer";
+import { bottle } from "@/lib/bottle/renderer";
 import { isStill } from "@/lib/motion";
 import type { Perfume } from "@/lib/perfume/model";
 import { QUIZ } from "@/lib/perfume/catalog";
@@ -190,14 +190,29 @@ function SampleBottle({ sample }: { sample: Perfume }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    // Drawn just before it scrolls into view, each bottle in a turn of its own.
+    let near = false;
+    let turn = 0;
     const draw = () => {
-      if (!canvas.current) return;
-      fitCanvas(canvas.current);
-      bottle.draw(canvas.current, liquidOf(sample));
+      window.clearTimeout(turn);
+      if (!near) return;
+      turn = window.setTimeout(() => void bottle.draw(element, liquidOf(sample)));
     };
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        near = entry.isIntersecting;
+        draw();
+      },
+      { rootMargin: "300px" },
+    );
+    watch.observe(element);
     const leave = bottle.subscribe(draw);
     window.addEventListener("resize", draw);
     return () => {
+      window.clearTimeout(turn);
+      watch.disconnect();
       leave();
       window.removeEventListener("resize", draw);
     };
@@ -253,7 +268,7 @@ function shine(canvas: HTMLCanvasElement, sample: Perfume) {
   const begun = performance.now();
   const step = (time: number) => {
     const progress = Math.min(1, Math.max(0, (time - begun) / 800));
-    bottle.draw(canvas, liquid, 1 + 0.32 * Math.sin(Math.PI * progress));
+    void bottle.draw(canvas, liquid, { glow: 1 + 0.32 * Math.sin(Math.PI * progress) });
     if (progress < 1 && canvas.isConnected) requestAnimationFrame(step);
     else shining.delete(canvas);
   };

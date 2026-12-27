@@ -21,11 +21,19 @@ and profit sharing are deliberately absent.
 
 `public/bottle` holds five pictures of one path-traced bottle: the light that
 never meets the liquid, the light that does, how far it travels inside, how high
-it travels and over what span of heights. `src/lib/bottle/renderer.ts` pours
+it travels and over what span of heights. `src/lib/bottle/painter.ts` pours
 three layers of colour into them with one small shader, so every mix has its own
-light without a picture of its own. A browser without WebGL gets the same sum on
-the processor. A light set of pictures loads first and the sharp set follows,
-unless the visitor asked their browser to save data.
+light without a picture of its own.
+
+`renderer.ts` hands that work to a worker, so the page answers a touch while a
+bottle is painted. A browser whose worker cannot use WebGL paints on the page,
+and one without WebGL gets the same sum on the processor. Where the browser only
+imitates a graphics card, bottles are smaller and do not move by themselves.
+
+A light set of pictures loads first. The sharp set follows when the page is
+idle, unless there is no graphics card or the visitor asked their browser to save
+data; the card screen always asks for it. Browsers keep `/bottle`, `/quiz`,
+`/brand` and `/fonts` for 30 days, so a changed picture needs a new file name.
 
 One bottle stays on screen while the pages change. A page describes what it needs
 from the bottle with `useScene`; `stage.tsx` places it.

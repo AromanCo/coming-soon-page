@@ -109,9 +109,10 @@ export function Stage({ scene }: { scene: Scene }) {
 
     let first = true;
     return bottle.subscribe(() => {
-      stageLight.redraw();
       setArrived(true);
-      if (first && !stageLight.shown) {
+      if (!first || stageLight.shown) {
+        stageLight.redraw();
+      } else {
         // The empty bottle comes first, then its colours rise.
         stageLight.start(EMPTY);
         stageLight.prepare({ duration: 1500 });

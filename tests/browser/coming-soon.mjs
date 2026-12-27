@@ -33,7 +33,7 @@ let visitor = part * 80;
 const uniquePhone = () => `0912${String(Date.now()).slice(-5)}${String(visitor).padStart(2, "0")}`;
 
 /** A visitor of their own: separate storage, and an address of their own for the limits. */
-async function visit(path, { width = 390, height = 844, store = {}, script, ...options } = {}) {
+async function visit(path, { width = 390, height = 844, store = {}, script, scriptValue, ...options } = {}) {
   visitor += 1;
   const context = await browser.newContext({
     viewport: { width, height },
@@ -43,7 +43,7 @@ async function visit(path, { width = 390, height = 844, store = {}, script, ...o
     ...options,
   });
   opened.getStore().push(context);
-  if (script) await context.addInitScript(script);
+  if (script) await context.addInitScript(script, scriptValue);
   await context.addInitScript((values) => {
     if (sessionStorage.getItem("prepared")) return;
     sessionStorage.setItem("prepared", "1");
@@ -297,7 +297,7 @@ test("the layer in the bottle follows the amount", async () => {
     return page.evaluate(() => {
       const canvas = document.querySelector("#stage canvas");
       const context = canvas.getContext("2d");
-      const x = Math.round((canvas.width * 5.55) / 7);
+      const x = Math.round((canvas.width * 5.4) / 7);
       let count = 0;
       for (let y = 2.1; y < 3.7; y += 0.01) {
         const [r, g, b, a] = context.getImageData(x, Math.round((canvas.height * y) / 8.5), 1, 1).data;
@@ -518,26 +518,33 @@ test("keyboard only", async () => {
   assert.match(await title(page), /یاس/u);
 });
 
-test("without WebGL the bottle is still drawn", async () => {
-  const page = await visit("/", {
-    script: () => {
-      const original = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function getContext(type, ...rest) {
-        return type === "webgl" ? null : original.call(this, type, ...rest);
-      };
-    },
+for (const [what, missing] of [
+  ["a worker", { worker: true }],
+  ["a worker and WebGL", { worker: true, webgl: true }],
+]) {
+  test(`without ${what} the bottle is still drawn`, async () => {
+    const page = await visit("/", {
+      script: ({ worker, webgl }) => {
+        if (worker) delete globalThis.Worker;
+        if (!webgl) return;
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function getContext(type, ...rest) {
+          return type === "webgl" ? null : original.call(this, type, ...rest);
+        };
+      },
+      scriptValue: missing,
+    });
+    await page.locator("#stage:not(.waiting)").waitFor();
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector("#stage canvas");
+      const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 400) if (data[i] - data[i + 2] > 60) count++;
+      return count > 50;
+    });
+    assert.deepEqual(page.problems, []);
   });
-  await page.locator("#stage:not(.waiting)").waitFor();
-  const coloured = await page.evaluate(() => {
-    const canvas = document.querySelector("#stage canvas");
-    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
-    let count = 0;
-    for (let i = 0; i < data.length; i += 400) if (data[i] - data[i + 2] > 60) count++;
-    return count;
-  });
-  assert.ok(coloured > 50, String(coloured));
-  assert.deepEqual(page.problems, []);
-});
+}
 
 for (const [width, height] of [[320, 568], [360, 740], [768, 1024], [1024, 768], [1200, 800], [1280, 720], [1920, 1080]]) {
   test(`everything fits ${width}x${height}`, async () => {

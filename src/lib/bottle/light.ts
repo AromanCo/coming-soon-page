@@ -1,6 +1,6 @@
 import { isStill } from "../motion";
 import { EMPTY, type Liquid } from "./colour";
-import { bottle, fitCanvas } from "./renderer";
+import { bottle } from "./renderer";
 
 type Change = { duration?: number; swell?: number };
 
@@ -31,16 +31,14 @@ export class BottleLight {
   }
 
   redraw() {
-    if (!this.canvas) return;
-    fitCanvas(this.canvas);
-    bottle.draw(this.canvas, this.liquid, this.glow);
+    if (this.canvas) void bottle.draw(this.canvas, this.liquid, { glow: this.glow });
   }
 
   /** Follows a finger, with no easing in between. */
   follow(liquid: Liquid) {
     cancelAnimationFrame(this.frame);
     this.liquid = liquid;
-    if (this.canvas && bottle.fast) bottle.draw(this.canvas, liquid, this.glow);
+    if (this.canvas && bottle.live) void bottle.draw(this.canvas, liquid, { glow: this.glow });
   }
 
   /** `swell` lets more light through for a moment, then it settles. */
@@ -55,7 +53,7 @@ export class BottleLight {
     if (!canvas || !bottle.ready || !bottle.fast || isStill()) {
       this.liquid = target;
       this.glow = this.rest;
-      if (canvas) bottle.draw(canvas, target, this.glow);
+      if (canvas) void bottle.draw(canvas, target, { glow: this.glow });
       return;
     }
 
@@ -84,7 +82,7 @@ export class BottleLight {
         (this.rest - glowFrom) * (1 - (1 - progress) ** 3) +
         swell * Math.sin(Math.PI * progress) * (1 - progress * 0.4);
 
-      bottle.draw(canvas, this.liquid, this.glow);
+      void bottle.draw(canvas, this.liquid, { glow: this.glow });
       if (!settled) this.frame = requestAnimationFrame(step);
     };
     step(begun);
