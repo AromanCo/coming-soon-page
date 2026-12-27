@@ -1,3 +1,4 @@
+import { telegramApp } from "@/lib/mini-app/telegram";
 import type { VisitEvent } from "./events";
 import type { Perfume } from "./model";
 import type { Draft } from "./store";
@@ -9,6 +10,8 @@ export type SaveOutcome =
   /** The browser's ticket no longer fits; a number is needed again. */
   | { kind: "unknown" }
   | { kind: "bad-phone" }
+  /** Telegram's word for the number could not be checked. */
+  | { kind: "unconfirmed" }
   | { kind: "too-many" }
   | { kind: "failed" };
 
@@ -35,16 +38,35 @@ async function send(url: string, method: "POST" | "PUT", body: object): Promise<
   }
   if (response.status === 429) return { kind: "too-many" };
   if (response.status === 404) return { kind: "unknown" };
-  return answer.code === "INVALID_PHONE" ? { kind: "bad-phone" } : { kind: "failed" };
+  if (answer.code === "INVALID_PHONE") return { kind: "bad-phone" };
+  return { kind: answer.code === "CONTACT_NOT_CONFIRMED" ? "unconfirmed" : "failed" };
 }
 
-export const savePerfume = (perfume: Perfume, phone: string, website: string) =>
-  send("/api/perfumes", "POST", { phone, consent: true, website, perfume: payloadOf(perfume) });
+/** A number typed here, or the contact that Telegram signed. */
+type Owner = { phone: string } | { contact: string };
 
-export async function updatePerfume(draft: Draft): Promise<SaveOutcome> {
+/** The server reads small requests only; a perfume matters more than who opened Telegram. */
+const LAUNCH_DATA_MAX = 2_000;
+
+export function savePerfume(perfume: Perfume, owner: Owner, website: string) {
+  const telegram = telegramApp.get()?.launchData;
+  return send("/api/perfumes", "POST", {
+    ...owner,
+    ...(telegram && telegram.length <= LAUNCH_DATA_MAX && { telegram }),
+    consent: true,
+    website,
+    perfume: payloadOf(perfume),
+  });
+}
+
+/** A kept perfume already has its number, so nothing can be wrong with that. */
+type ChangeOutcome = Exclude<SaveOutcome, { kind: "bad-phone" | "unconfirmed" }>;
+
+export async function updatePerfume(draft: Draft): Promise<ChangeOutcome> {
   if (!draft.ticket) return { kind: "unknown" };
   const { code, token } = draft.ticket;
   const outcome = await send(`/api/perfumes/${code}`, "PUT", { token, perfume: payloadOf(draft) });
+  if (outcome.kind === "bad-phone" || outcome.kind === "unconfirmed") return { kind: "failed" };
   return outcome.kind === "saved" ? { ...outcome, token } : outcome;
 }
 

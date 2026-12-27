@@ -10,7 +10,7 @@ const headersIn = (text) =>
 const directives = (policy) =>
   Object.fromEntries(policy.split("; ").map((part) => [part.split(" ")[0], part.split(" ").slice(1).join(" ")]));
 
-test("the Mini App keeps every security header of the site, and opens only what the messengers need", () => {
+test("the Mini App keeps every security header of the site, and opens only what Telegram needs", () => {
   const block = nginx.match(/^location \^~ \/mini\/ \{\n([\s\S]+?)\n\}/mu)[1];
   const { "Content-Security-Policy": miniPolicy, ...mini } = headersIn(block);
   const { "Content-Security-Policy": sitePolicy, "X-Frame-Options": framing, ...site } = headersIn(nginx.replace(block, ""));
@@ -19,7 +19,6 @@ test("the Mini App keeps every security header of the site, and opens only what 
   assert.deepEqual(mini, site);
   assert.deepEqual(directives(miniPolicy), {
     ...directives(sitePolicy),
-    "frame-ancestors": "https://web.telegram.org https://*.bale.ai",
-    "script-src": `${directives(sitePolicy)["script-src"]} https://tapi.bale.ai`,
+    "frame-ancestors": "https://web.telegram.org",
   });
 });

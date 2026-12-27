@@ -28,13 +28,12 @@ location ~* ^/api/waitlist(?:/|$) {
     return 503;
 }
 
-# The Mini App. Only here may Telegram's and Bale's web clients show the site
-# inside their own page, and only here may Bale's own script run. An add_header
-# in a location drops every inherited one, so the whole list is repeated,
-# without X-Frame-Options.
+# The Mini App. Only here may Telegram's web client show the site inside its own
+# page. An add_header in a location drops every inherited one, so the whole list
+# is repeated, without X-Frame-Options.
 location ^~ /mini/ {
     add_header Strict-Transport-Security "max-age=31536000" always;
-    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors https://web.telegram.org https://*.bale.ai; img-src 'self' data:; object-src 'none'; script-src 'self' 'unsafe-inline' https://tapi.bale.ai; style-src 'self' 'unsafe-inline'" always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors https://web.telegram.org; img-src 'self' data:; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'" always;
     add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header X-Content-Type-Options "nosniff" always;

@@ -8,7 +8,7 @@
   font-display: swap;
 }
 :root {
-  /* A messenger tells a Mini App about its own edges in --app-bottom. */
+  /* Telegram tells the Mini App about its own edges in --app-bottom. */
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-bottom, 0px));
   --bg: #f0eeef;
   --ink: #24161c;
@@ -1135,6 +1135,10 @@ main > :not(.hero) {
 }
 .save .act {
   margin-top: 4px;
+}
+/* Without the field for a number, nothing else keeps the button away from the words. */
+.save :is(h1, .why) + .trap + .act {
+  margin-top: 22px;
 }
 .save .err {
   padding-top: 6px;

@@ -5,13 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { useMemo, type ComponentProps } from "react";
 
 /**
- * The same screens live on the site and, under /mini/<messenger>, inside
- * Telegram and Bale. Screens name each other by their address on the site.
+ * The same screens live on the site and, under this address, inside Telegram.
+ * Screens name each other by their address on the site.
  */
-const MINI_APP = /^\/mini\/[a-z]+(?=\/|$)/;
+const MINI_APP = "/mini/telegram";
 
 /**
- * The way back inside a messenger. Its web client keeps the browser's history
+ * The way back inside Telegram. Its web client keeps the browser's history
  * for itself, so there every screen replaces the last one and this remembers it.
  */
 let trail: string[] = [];
@@ -25,7 +25,7 @@ function remember(from: string, to: string) {
 /** Where the visitor is, by the site's own addresses, and what comes before them here. */
 export function useScreen() {
   const pathname = usePathname();
-  const base = MINI_APP.exec(pathname)?.[0] ?? "";
+  const base = pathname === MINI_APP || pathname.startsWith(`${MINI_APP}/`) ? MINI_APP : "";
   return { base, path: pathname.slice(base.length) || "/" };
 }
 

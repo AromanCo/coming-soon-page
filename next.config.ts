@@ -19,8 +19,8 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
-        // Telegram's and Bale's web clients show the Mini App in a frame. The
-        // server in front names the two of them (deploy/nginx/aroman-afra.conf.example).
+        // Telegram's web client shows the Mini App in a frame. The server in
+        // front allows only that (deploy/nginx/aroman-afra.conf.example).
         source: "/((?!mini/).*)",
         headers: [{ key: "X-Frame-Options", value: "DENY" }],
       },

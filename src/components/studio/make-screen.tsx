@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { liquidOf, noteColour } from "@/lib/bottle/colour";
+import { buzz } from "@/lib/mini-app/telegram";
 import { isStill, isWide } from "@/lib/motion";
 import { NOTES, noteOf } from "@/lib/perfume/catalog";
 import { report, updatePerfume } from "@/lib/perfume/client-api";
@@ -32,6 +33,7 @@ export function MakeScreen() {
   useEffect(() => report("make_start"), []);
 
   const chooseNote = (note: QuizNote) => {
+    buzz("touch");
     stageLight.prepare({ duration: 800, swell: 0.22 });
     studio.chooseNote(note.place as Place, note.id);
     setPlace(note.place as Place);
@@ -39,6 +41,7 @@ export function MakeScreen() {
   };
 
   const settleAmount = (amount: Amount) => {
+    buzz("touch");
     if (amount === draft.amounts[place]) {
       stageLight.prepare({ duration: 450 });
       stageLight.change(liquidOf(draft));

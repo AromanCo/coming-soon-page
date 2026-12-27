@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { connect, messengerApp } from "@/lib/mini-app/messenger";
-import type { Messenger } from "@/lib/mini-app/names";
+import { connectTelegram, telegramApp } from "@/lib/mini-app/telegram";
+import { PERFUME_CODE } from "@/lib/perfume/model";
 import { studio, useStudio } from "@/lib/perfume/store";
 import { useGo, useScreen } from "./navigation";
 
-/** Joins the site's screens to the messenger they were opened in. */
-export function MiniApp({ messenger, children }: { messenger: Messenger; children: ReactNode }) {
-  const app = messengerApp.use();
+/** Joins the site's screens to the Telegram they were opened in. */
+export function MiniApp({ children }: { children: ReactNode }) {
+  const app = telegramApp.use();
   const { path } = useScreen();
   const { quiz } = useStudio();
   const go = useGo();
@@ -16,11 +16,11 @@ export function MiniApp({ messenger, children }: { messenger: Messenger; childre
   const insideQuiz = path === "/quiz" && quiz.index > 0;
 
   useEffect(() => {
-    const connected = connect(messenger);
-    messengerApp.set(connected);
+    const connected = connectTelegram();
+    telegramApp.set(connected);
     connected?.start();
-    return () => messengerApp.set(null);
-  }, [messenger]);
+    return () => telegramApp.set(null);
+  }, []);
 
   useEffect(() => {
     app?.showBack(!home);
@@ -35,9 +35,16 @@ export function MiniApp({ messenger, children }: { messenger: Messenger; childre
     [app, go, insideQuiz],
   );
 
+  // A friend's link opens the Mini App at its first screen and says which card it meant.
+  const friend = home && app && PERFUME_CODE.test(app.startParam) ? app.startParam : null;
+  useEffect(() => {
+    if (!friend || !location.search) return;
+    go.to(`/c/${friend}`);
+  }, [friend, go]);
+
   useEffect(() => {
     if (!app) return;
-    // A new window inside a messenger is a dead end, so it opens the page itself.
+    // A new window inside Telegram is a dead end, so it opens the page itself.
     const onClick = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[target=_blank]") : null;
       if (!link) return;

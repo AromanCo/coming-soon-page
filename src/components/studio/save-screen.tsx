@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { liquidOf } from "@/lib/bottle/colour";
+import { buzz, telegramApp } from "@/lib/mini-app/telegram";
 import { savePerfume, updatePerfume, type SaveOutcome } from "@/lib/perfume/client-api";
 import { cleanName } from "@/lib/perfume/model";
 import { studio, useStudio } from "@/lib/perfume/store";
@@ -11,7 +12,7 @@ import { ScreenLink, useGo } from "./navigation";
 import { useScene } from "./scene";
 import { TopBar, TopLink } from "./shell";
 
-type Problem = Extract<SaveOutcome["kind"], "offline" | "failed" | "too-many" | "bad-phone">;
+type Problem = Extract<SaveOutcome["kind"], "offline" | "failed" | "too-many">;
 
 /** What happened to the last attempt, so the next screen can speak about it. */
 export const lastSave = sharedValue<{ problem: Problem | null; changed: boolean }>({ problem: null, changed: false });
@@ -36,11 +37,17 @@ export function SaveScreen() {
   const [phone, setPhone] = useState("");
   const [mistake, setMistake] = useState("");
   const [saving, setSaving] = useState(false);
+  /** Inside Telegram the number comes with one tap, unless somebody wants another one. */
+  const app = telegramApp.use();
+  const askPhone = app?.askPhone ?? null;
+  const [typing, setTyping] = useState(false);
+  const oneTap = askPhone !== null && !typing && !draft.ticket;
   const [reconnected, setReconnected] = useState(false);
+  const asked = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const name = cleanName(draft.name);
-  const stuck = problem !== null && problem !== "bad-phone";
+  const stuck = problem !== null;
   const waiting = stuck && !(problem === "offline" && reconnected);
 
   useScene({ screen: "save", liquid: liquidOf(draft), name: draft.name, dimmed: waiting, layout: String(stuck) });
@@ -58,11 +65,52 @@ export function SaveScreen() {
     };
   }, []);
 
+  const typeInstead = (reason = "") => {
+    asked.current += 1;
+    setTyping(true);
+    setMistake(reason);
+    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+  };
+
+  const finish = (outcome: SaveOutcome) => {
+    if (outcome.kind === "saved") {
+      buzz("done");
+      studio.markSaved(draft, outcome);
+      lastSave.set({ problem: null, changed: draft.ticket !== null });
+      go.instead("/card");
+    } else if (outcome.kind === "unknown") {
+      studio.forgetTicket();
+      lastSave.set({ problem: null, changed: false });
+    } else if (outcome.kind === "unconfirmed") {
+      typeInstead("شماره‌ت از تلگرام نرسید. همین‌جا بنویسش.");
+    } else if (outcome.kind === "bad-phone") {
+      typeInstead(
+        oneTap
+          ? "شمارهٔ تلگرامت ایرانی نیست و پیامکمون بهش نمی‌رسه. یه شمارهٔ ایرانی بنویس."
+          : "این شماره درست نیست. یه نگاه دیگه بهش بنداز.",
+      );
+    } else {
+      setReconnected(false);
+      lastSave.set({ problem: outcome.kind, changed: false });
+      requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+    }
+  };
+
+  const keepWithTelegram = async (website: string) => {
+    const turn = ++asked.current;
+    // Meanwhile they may have pressed again, or chosen to type a number.
+    const current = () => turn === asked.current;
+    const answer = await askPhone?.(() => current() && setSaving(true));
+    if (!answer || answer === "refused" || !current()) return;
+    finish(answer === "lost" ? { kind: "unconfirmed" } : await savePerfume(draft, answer, website));
+    setSaving(false);
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
 
-    const wrong = draft.ticket ? "" : phoneProblem(phone, name);
+    const wrong = draft.ticket || oneTap ? "" : phoneProblem(phone, name);
     if (wrong) {
       setMistake(wrong);
       input.current?.focus({ preventScroll: true });
@@ -70,27 +118,11 @@ export function SaveScreen() {
     }
 
     const website = String(new FormData(event.currentTarget).get("website") ?? "");
+    if (oneTap) return keepWithTelegram(website);
     setSaving(true);
-    const outcome = draft.ticket
-      ? await updatePerfume(draft)
-      : await savePerfume(draft, phoneDigits(phone), website);
+    if (draft.ticket) finish(await updatePerfume(draft));
+    else finish(await savePerfume(draft, { phone: phoneDigits(phone) }, website));
     setSaving(false);
-
-    if (outcome.kind === "saved") {
-      studio.markSaved(draft, outcome);
-      lastSave.set({ problem: null, changed: draft.ticket !== null });
-      go.instead("/card");
-    } else if (outcome.kind === "unknown") {
-      studio.forgetTicket();
-      lastSave.set({ problem: null, changed: false });
-    } else if (outcome.kind === "bad-phone") {
-      setMistake("این شماره درست نیست. یه نگاه دیگه بهش بنداز.");
-      input.current?.focus({ preventScroll: true });
-    } else {
-      setReconnected(false);
-      lastSave.set({ problem: outcome.kind, changed: false });
-      requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
-    }
   };
 
   return (
@@ -104,7 +136,7 @@ export function SaveScreen() {
             </h1>
             {stuck && <p className="why" role="alert">{explain(problem, name, reconnected)}</p>}
 
-            {!draft.ticket && (
+            {!draft.ticket && !oneTap && (
               <>
                 <label className={`fld${mistake ? " bad" : ""}`}>
                   <span>شمارهٔ موبایل</span>
@@ -133,12 +165,15 @@ export function SaveScreen() {
 
             <div className="act">
               <button className="btn" type="submit" aria-busy={saving}>
-                {saving ? "دارم نگهش می‌دارم" : stuck ? "دوباره امتحان کن" : "نگهش دار"}
+                {saving ? "دارم نگهش می‌دارم" : stuck ? "دوباره امتحان کن" : oneTap ? "با شمارهٔ تلگرامم نگهش دار" : "نگهش دار"}
               </button>
+              {oneTap && (
+                <button className="lnk" type="button" disabled={saving} onClick={() => typeInstead()}>یه شمارهٔ دیگه می‌نویسم</button>
+              )}
             </div>
             {!draft.ticket && (
               <p className="fine">
-                با زدن دکمه قبول می‌کنی وقتی آرومان باز شد بهت پیامک بدیم. <ScreenLink href="/privacy">حریم خصوصی</ScreenLink>
+                با زدن دکمه قبول می‌کنی وقتی آرومان باز شد {app?.launchData ? "توی تلگرام یا با پیامک خبرت کنیم" : "بهت پیامک بدیم"}. <ScreenLink href="/privacy">حریم خصوصی</ScreenLink>
               </p>
             )}
           </form>

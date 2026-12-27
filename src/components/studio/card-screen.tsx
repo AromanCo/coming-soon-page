@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { messengerApp } from "@/lib/mini-app/messenger";
+import { cardInTelegram, telegramApp } from "@/lib/mini-app/telegram";
 import { report } from "@/lib/perfume/client-api";
 import type { Perfume } from "@/lib/perfume/model";
 import { useStudio } from "@/lib/perfume/store";
@@ -30,13 +30,13 @@ export function CardScreen() {
 
 function Card({ perfume, code }: { perfume: Perfume; code: string }) {
   const { changed } = lastSave.use();
-  const app = messengerApp.use();
+  const app = telegramApp.use();
   const card = useCard(perfume, code);
   const { address, qr, setMessage } = card;
 
   const download = () => {
     if (!app) return card.download();
-    // Messengers do not save files that a page makes, so the browser does it.
+    // Telegram does not save files that a page makes, so the browser does it.
     app.openLink(`${address}/picture?shape=${card.format}`);
     setMessage("عکس توی مرورگرت باز می‌شه و از همون‌جا دانلودش می‌کنی.");
   };
@@ -44,7 +44,7 @@ function Card({ perfume, code }: { perfume: Perfume; code: string }) {
   const share = async () => {
     try {
       if (app) {
-        app.share(address, `«${perfume.name}». خودم ساختمش.`);
+        app.share(cardInTelegram(code) ?? address, `«${perfume.name}». خودم ساختمش.`);
       } else if (navigator.share) {
         await navigator.share({ title: perfume.name, text: "خودم ساختمش.", url: address });
       } else {

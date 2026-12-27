@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { EMPTY, liquidOf } from "@/lib/bottle/colour";
+import { buzz } from "@/lib/mini-app/telegram";
 import { isStill } from "@/lib/motion";
 import { QUIZ } from "@/lib/perfume/catalog";
 import { report } from "@/lib/perfume/client-api";
@@ -59,6 +60,7 @@ export function QuizScreen() {
 
   const choose = (option: string) => {
     if (resting !== null) return;
+    buzz("touch");
     if (index === 0) report("quiz_start");
     if (index === COUNT - 1) report("quiz_finish");
     stageLight.prepare({ duration: disliking ? 1000 : 750, swell: disliking ? 0 : 0.38 });
