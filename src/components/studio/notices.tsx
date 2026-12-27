@@ -1,12 +1,12 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NAME_MAX, nameLength } from "@/lib/perfume/model";
 import { useStudio } from "@/lib/perfume/store";
 import { persianDigits } from "@/lib/perfume/words";
 import { sharedValue } from "@/lib/shared-value";
 import { PenIcon } from "./icons";
+import { useScreen } from "./navigation";
 import type { Scene } from "./scene";
 
 type Undo = { text: string; action: string; run: () => void; path: string };
@@ -121,7 +121,7 @@ const NameWords = ({ words, count }: { words: string; count: string }) => (
 /** For anything that would replace a perfume of theirs. */
 function UndoToast() {
   const offer = undo.use();
-  const path = usePathname();
+  const { path } = useScreen();
 
   useEffect(() => {
     if (!offer) return;

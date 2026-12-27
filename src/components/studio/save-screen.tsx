@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { liquidOf } from "@/lib/bottle/colour";
 import { savePerfume, updatePerfume, type SaveOutcome } from "@/lib/perfume/client-api";
@@ -9,6 +7,7 @@ import { cleanName } from "@/lib/perfume/model";
 import { studio, useStudio } from "@/lib/perfume/store";
 import { latinDigits, persianDigits, phoneDigits, phoneProblem } from "@/lib/perfume/words";
 import { sharedValue } from "@/lib/shared-value";
+import { ScreenLink, useGo } from "./navigation";
 import { useScene } from "./scene";
 import { TopBar, TopLink } from "./shell";
 
@@ -32,7 +31,7 @@ function explain(problem: Problem, name: string, reconnected: boolean): ReactNod
 
 export function SaveScreen() {
   const { ready, draft } = useStudio();
-  const router = useRouter();
+  const go = useGo();
   const { problem } = lastSave.use();
   const [phone, setPhone] = useState("");
   const [mistake, setMistake] = useState("");
@@ -47,8 +46,8 @@ export function SaveScreen() {
   useScene({ screen: "save", liquid: liquidOf(draft), name: draft.name, dimmed: waiting, layout: String(stuck) });
 
   useEffect(() => {
-    if (ready && !name) router.replace("/make");
-  }, [ready, name, router]);
+    if (ready && !name) go.instead("/make");
+  }, [ready, name, go]);
 
   useEffect(() => {
     const onOnline = () => setReconnected(true);
@@ -80,7 +79,7 @@ export function SaveScreen() {
     if (outcome.kind === "saved") {
       studio.markSaved(draft, outcome);
       lastSave.set({ problem: null, changed: draft.ticket !== null });
-      router.replace("/card");
+      go.instead("/card");
     } else if (outcome.kind === "unknown") {
       studio.forgetTicket();
       lastSave.set({ problem: null, changed: false });
@@ -139,7 +138,7 @@ export function SaveScreen() {
             </div>
             {!draft.ticket && (
               <p className="fine">
-                با زدن دکمه قبول می‌کنی وقتی آرومان باز شد بهت پیامک بدیم. <Link href="/privacy">حریم خصوصی</Link>
+                با زدن دکمه قبول می‌کنی وقتی آرومان باز شد بهت پیامک بدیم. <ScreenLink href="/privacy">حریم خصوصی</ScreenLink>
               </p>
             )}
           </form>

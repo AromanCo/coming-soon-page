@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { EMPTY, liquidOf } from "@/lib/bottle/colour";
 import { isStill } from "@/lib/motion";
@@ -10,6 +9,7 @@ import { studio, useStudio } from "@/lib/perfume/store";
 import { DISLIKE_WORDS, persianDigits } from "@/lib/perfume/words";
 import { notesFor, readResult, isComplete, type QuizAnswers, type QuizResult } from "@/lib/scent-quiz/result";
 import { isFinished } from "@/lib/scent-quiz/session";
+import { useGo } from "./navigation";
 import { stageLight, useScene } from "./scene";
 import { NoteList } from "./note-list";
 import { moveInGroup, quizPicture, startFrom } from "./shared";
@@ -33,7 +33,7 @@ function liquidSoFar(answers: QuizAnswers) {
 
 export function QuizScreen() {
   const { ready, draft, quiz } = useStudio();
-  const router = useRouter();
+  const go = useGo();
   /** The question just answered stays a moment, so its answer and the light can be seen. */
   const [resting, setResting] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -48,8 +48,8 @@ export function QuizScreen() {
   useScene({ screen: "quiz", liquid: liquidSoFar(quiz.answers), name: draft.name });
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (finished) router.replace("/quiz/result");
-  }, [finished, router]);
+    if (finished) go.instead("/quiz/result");
+  }, [finished, go]);
 
   const show = () => {
     setResting(null);
@@ -129,13 +129,13 @@ export function QuizScreen() {
 
 export function ResultScreen() {
   const { ready, draft, quiz } = useStudio();
-  const router = useRouter();
+  const go = useGo();
   const complete = isComplete(QUIZ, quiz.answers);
 
   useScene({ screen: "result", liquid: liquidSoFar(quiz.answers), name: draft.name });
   useEffect(() => {
-    if (ready && !complete) router.replace("/quiz");
-  }, [ready, complete, router]);
+    if (ready && !complete) go.instead("/quiz");
+  }, [ready, complete, go]);
 
   if (!ready || !complete) return <><TopBar /><main className="flow res" /></>;
 
@@ -146,7 +146,7 @@ export function ResultScreen() {
   return (
     <>
       <TopBar>
-        <button type="button" onClick={() => { studio.retakeQuiz(); router.push("/quiz"); }}>دوباره آزمون بدم</button>
+        <button type="button" onClick={() => { studio.retakeQuiz(); go.instead("/quiz"); }}>دوباره آزمون بدم</button>
       </TopBar>
       <main className="flow res">
         <div>
@@ -157,7 +157,7 @@ export function ResultScreen() {
           <button
             className="btn big"
             type="button"
-            onClick={() => { startFrom(mix, draft, "نت‌های آزمون"); router.push("/make"); }}
+            onClick={() => { startFrom(mix, draft, "نت‌های آزمون"); go.to("/make"); }}
           >
             با همینا عطرم رو بسازم
           </button>

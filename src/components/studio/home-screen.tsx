@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { liquidOf } from "@/lib/bottle/colour";
 import { bottle } from "@/lib/bottle/renderer";
@@ -12,6 +10,7 @@ import { studio, useStudio } from "@/lib/perfume/store";
 import { SAMPLES, noteNames, persianDigits } from "@/lib/perfume/words";
 import { isFinished } from "@/lib/scent-quiz/session";
 import { LogoFull } from "./logo";
+import { ScreenLink, useGo } from "./navigation";
 import { nameRequest, undo } from "./notices";
 import { stageLight, takeOff, useScene } from "./scene";
 import { HelpCard, MixSentence, startFrom } from "./shared";
@@ -23,7 +22,7 @@ type Hero = { kind: string; title: ReactNode; text: ReactNode; actions: ReactNod
 /** The first screen speaks to whoever came back. */
 function useHero(): Hero {
   const { ready, draft, quiz } = useStudio();
-  const router = useRouter();
+  const go = useGo();
   const title = draft.name ? <q>{draft.name}</q> : "عطرت";
 
   if (ready && draft.saved) {
@@ -33,8 +32,8 @@ function useHero(): Hero {
       text: "وقتی آرومان باز شد، با همین شماره عطرت منتظرته.",
       actions: (
         <>
-          <Link className="btn" href="/card">کارتش رو ببینم</Link>
-          <Link className="btn alt" href="/make">عوضش کنم</Link>
+          <ScreenLink className="btn" href="/card">کارتش رو ببینم</ScreenLink>
+          <ScreenLink className="btn alt" href="/make">عوضش کنم</ScreenLink>
         </>
       ),
       next: { href: "/card", label: "کارتش رو ببینم" },
@@ -50,7 +49,7 @@ function useHero(): Hero {
         run: () => studio.restore(draft),
         path: "/make",
       });
-      router.push("/make");
+      go.to("/make");
     };
     return {
       kind: "started",
@@ -58,7 +57,7 @@ function useHero(): Hero {
       text: <><MixSentence mix={draft} /> همه‌ش سر جاشه.</>,
       actions: (
         <>
-          <Link className="btn" href="/make">ادامه‌ش بدم</Link>
+          <ScreenLink className="btn" href="/make">ادامه‌ش بدم</ScreenLink>
           <button className="btn alt" type="button" onClick={startOver}>یکی دیگه از اول بسازم</button>
         </>
       ),
@@ -73,8 +72,8 @@ function useHero(): Hero {
       text: `تا سؤال ${persianDigits(quiz.index + 1)} اومدی. جواب‌هات سر جاشونه.`,
       actions: (
         <>
-          <Link className="btn" href="/quiz">ادامه‌ش بدم</Link>
-          <Link className="btn alt" href="/make">بدون آزمون بسازم</Link>
+          <ScreenLink className="btn" href="/quiz">ادامه‌ش بدم</ScreenLink>
+          <ScreenLink className="btn alt" href="/make">بدون آزمون بسازم</ScreenLink>
         </>
       ),
       next: { href: "/quiz", label: "ادامهٔ آزمون" },
@@ -87,7 +86,7 @@ function useHero(): Hero {
     text: "تو ترکیبش کن، ما برات درستش می‌کنیم.",
     actions: (
       <>
-        <Link className="btn" href="/make">عطرم رو بسازم</Link>
+        <ScreenLink className="btn" href="/make">عطرم رو بسازم</ScreenLink>
         <HelpCard />
       </>
     ),
@@ -150,7 +149,7 @@ export function HomeScreen({ social }: { social: ReactNode }) {
 
         <section className="end">
           <h2>اسمش رو چی می‌ذاری؟</h2>
-          <Link className="btn" href={hero.next.href}>{hero.next.label}</Link>
+          <ScreenLink className="btn" href={hero.next.href}>{hero.next.label}</ScreenLink>
         </section>
       </main>
 
@@ -158,7 +157,7 @@ export function HomeScreen({ social }: { social: ReactNode }) {
         <LogoFull />
         <div>
           {social}
-          <Link href="/privacy">حریم خصوصی</Link>
+          <ScreenLink href="/privacy">حریم خصوصی</ScreenLink>
         </div>
       </footer>
       <Dock key={hero.kind} {...hero.next} />
@@ -186,7 +185,7 @@ const Question = ({ title, children }: { title: string; children: ReactNode }) =
 /** The whole bottle is the button. It grows into the big one on the next screen. */
 function SampleBottle({ sample }: { sample: Perfume }) {
   const { draft } = useStudio();
-  const router = useRouter();
+  const go = useGo();
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -223,7 +222,7 @@ function SampleBottle({ sample }: { sample: Perfume }) {
     if (box) takeOff.set({ x: box.left, y: box.top, width: box.width });
     stageLight.start(liquidOf(sample));
     startFrom(sample, draft, `نت‌های «${sample.name}»`);
-    router.push("/make");
+    go.to("/make");
   };
 
   return (
@@ -296,7 +295,7 @@ function Dock({ href, label }: { href: string; label: string }) {
 
   return (
     <div className="dock" inert={resting}>
-      <Link className="btn" href={href} onClick={() => nameRequest.set(null)}>{label}</Link>
+      <ScreenLink className="btn" href={href} onClick={() => nameRequest.set(null)}>{label}</ScreenLink>
     </div>
   );
 }

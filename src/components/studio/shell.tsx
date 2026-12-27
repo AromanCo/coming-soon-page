@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { LogoMark } from "./logo";
+import { ScreenLink } from "./navigation";
 import { Notices } from "./notices";
 import { currentScene } from "./scene";
 import { Stage } from "./stage";
@@ -48,17 +48,17 @@ function useArrival() {
 export function TopBar({ children }: { children?: ReactNode }) {
   return (
     <header className="top">
-      <Link className="wm" href="/">
+      <ScreenLink className="wm" href="/">
         <LogoMark />
         <span>آرومان</span>
-      </Link>
+      </ScreenLink>
       {children}
     </header>
   );
 }
 
 export const TopLink = ({ href, children }: { href: string; children: ReactNode }) => (
-  <Link className="lnk sm" href={href}>
+  <ScreenLink className="lnk sm" href={href}>
     {children}
-  </Link>
+  </ScreenLink>
 );

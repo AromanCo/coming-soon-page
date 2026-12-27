@@ -8,6 +8,8 @@
   font-display: swap;
 }
 :root {
+  /* A messenger tells a Mini App about its own edges in --app-bottom. */
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-bottom, 0px));
   --bg: #f0eeef;
   --ink: #24161c;
   --ink-soft: #64525a;
@@ -421,7 +423,7 @@ h1 q,
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 26px var(--pad) max(16px, env(safe-area-inset-bottom));
+  padding: 26px var(--pad) max(16px, var(--safe-bottom));
   background: linear-gradient(rgba(240, 238, 239, 0), var(--bg) 30px);
   transition:
     opacity 0.25s,
@@ -1113,7 +1115,7 @@ main > :not(.hero) {
   bottom: 0;
   z-index: 3;
   margin: 0 calc(var(--pad) * -1);
-  padding: 26px var(--pad) max(16px, env(safe-area-inset-bottom));
+  padding: 26px var(--pad) max(16px, var(--safe-bottom));
   background: linear-gradient(rgba(240, 238, 239, 0), var(--bg) 28px);
 }
 .act .btn {
@@ -1241,6 +1243,9 @@ main > :not(.hero) {
 }
 .get .btn {
   padding: 0 10px;
+}
+.get .btn:only-child {
+  grid-column: 1 / -1;
 }
 .get .err {
   color: var(--ink);
@@ -1561,6 +1566,9 @@ main > :not(.hero) {
     align-content: center;
     justify-content: start;
     padding: 0 var(--pad) 48px;
+  }
+  .cardp.plain {
+    grid-template-rows: 1fr 0 1fr;
   }
   .cardp .pc {
     grid-area: pic;

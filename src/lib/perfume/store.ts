@@ -10,6 +10,7 @@ import {
   saveSession,
   skip,
   type QuizSession,
+  type QuizStorage,
 } from "@/lib/scent-quiz/session";
 import { NOTES, QUIZ } from "./catalog";
 import {
@@ -53,6 +54,17 @@ const newDraft = (ticket: Ticket | null = null): Draft => ({
   settled: null,
 });
 
+const nowhere: QuizStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+/** Inside another site's frame a browser may refuse even to name its storage. */
+function browserStorage(): QuizStorage {
+  try {
+    return window.localStorage;
+  } catch {
+    return nowhere;
+  }
+}
+
 const SERVER_STATE: Studio = { ready: false, draft: newDraft(), quiz: newSession() };
 let state = SERVER_STATE;
 const listeners = new Set<() => void>();
@@ -61,7 +73,7 @@ const listeners = new Set<() => void>();
 function readDraft(): Draft {
   let stored: Record<string, unknown>;
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    const parsed: unknown = JSON.parse(browserStorage().getItem(STORAGE_KEY) ?? "null");
     if (typeof parsed !== "object" || parsed === null) return newDraft();
     stored = parsed as Record<string, unknown>;
   } catch {
@@ -90,7 +102,7 @@ function readDraft(): Draft {
 const readStudio = (): Studio => ({
   ready: true,
   draft: readDraft(),
-  quiz: loadSession(localStorage, QUIZ) ?? newSession(),
+  quiz: loadSession(browserStorage(), QUIZ) ?? newSession(),
 });
 
 function publish(next: Studio) {
@@ -100,7 +112,7 @@ function publish(next: Studio) {
 
 function writeDraft(draft: Draft) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+    browserStorage().setItem(STORAGE_KEY, JSON.stringify(draft));
   } catch {
     // Private mode or full storage: this visit still works, it just cannot resume.
   }
@@ -108,7 +120,7 @@ function writeDraft(draft: Draft) {
 }
 
 function writeQuiz(quiz: QuizSession) {
-  saveSession(localStorage, QUIZ, quiz);
+  saveSession(browserStorage(), QUIZ, quiz);
   publish({ ...state, quiz });
 }
 
@@ -135,7 +147,7 @@ export const studio = {
   skip: () => writeQuiz(skip(QUIZ, state.quiz)),
   back: () => writeQuiz(back(state.quiz)),
   retakeQuiz: () => {
-    clearSession(localStorage);
+    clearSession(browserStorage());
     publish({ ...state, quiz: newSession() });
   },
 };

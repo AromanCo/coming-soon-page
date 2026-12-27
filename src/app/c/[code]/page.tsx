@@ -1,18 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache } from "react";
 import { FriendScreen } from "@/components/studio/visitor-screens";
-import { PERFUME_CODE } from "@/lib/perfume/model";
-import { readPerfume } from "@/lib/perfume/repository";
 import { noteNames } from "@/lib/perfume/words";
+import { findPerfume } from "./find-perfume";
 
 type Props = { params: Promise<{ code: string }> };
-
-/** Read once for the title and the page. A code typed by hand may be lower case. */
-const findPerfume = cache(async (typed: string) => {
-  const code = typed.toUpperCase();
-  return PERFUME_CODE.test(code) ? readPerfume(code) : null;
-});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { code } = await params;

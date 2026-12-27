@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { liquidOf, noteColour } from "@/lib/bottle/colour";
 import { isStill, isWide } from "@/lib/motion";
@@ -13,6 +12,7 @@ import type { QuizNote } from "@/lib/scent-quiz/result";
 import { Dropper } from "./dropper";
 import { SearchIcon } from "./icons";
 import { colourOf } from "./note-list";
+import { useGo } from "./navigation";
 import { focusName, nameRequest, undo } from "./notices";
 import { lastSave } from "./save-screen";
 import { stageLight, useScene } from "./scene";
@@ -21,7 +21,7 @@ import { TopBar, TopLink } from "./shell";
 
 export function MakeScreen() {
   const { ready, draft } = useStudio();
-  const router = useRouter();
+  const go = useGo();
   const [place, setPlace] = useState<Place>("top");
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
@@ -56,8 +56,8 @@ export function MakeScreen() {
       focusName();
       return;
     }
-    if (draft.saved) return router.push("/card");
-    if (!draft.ticket) return router.push("/save");
+    if (draft.saved) return go.to("/card");
+    if (!draft.ticket) return go.to("/save");
 
     setSaving(true);
     const outcome = await updatePerfume(draft);
@@ -65,11 +65,11 @@ export function MakeScreen() {
     if (outcome.kind === "saved") {
       studio.markSaved(draft, outcome);
       lastSave.set({ problem: null, changed: true });
-      return router.push("/card");
+      return go.to("/card");
     }
     if (outcome.kind === "unknown") studio.forgetTicket();
     lastSave.set({ problem: outcome.kind === "unknown" ? null : outcome.kind, changed: true });
-    router.push("/save");
+    go.to("/save");
   };
 
   return (

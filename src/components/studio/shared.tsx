@@ -1,17 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import type { KeyboardEvent } from "react";
 import { PLACES, type Mix } from "@/lib/perfume/model";
 import { sameMix, studio, type Draft } from "@/lib/perfume/store";
 import { sentence } from "@/lib/perfume/words";
+import { ScreenLink } from "./navigation";
 import { undo } from "./notices";
 
 export const quizPicture = (option: string) => `/quiz/${option}.webp`;
 
 export function HelpCard() {
   return (
-    <Link className="help" href="/quiz">
+    <ScreenLink className="help" href="/quiz">
       <span>
         <b>کمکم کن شروع کنم</b>
         <small>۷ تا سؤال کوتاه و تصویری</small>
@@ -21,7 +21,7 @@ export function HelpCard() {
           <img key={option} src={quizPicture(option)} alt="" width={36} height={58} />
         ))}
       </span>
-    </Link>
+    </ScreenLink>
   );
 }
 

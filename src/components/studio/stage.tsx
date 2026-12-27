@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { EMPTY } from "@/lib/bottle/colour";
 import { NAME_HINT, nameSize } from "@/lib/bottle/label";
@@ -8,6 +7,7 @@ import { bottle } from "@/lib/bottle/renderer";
 import { EASE, isStill, isWide } from "@/lib/motion";
 import { NAME_MAX } from "@/lib/perfume/model";
 import { studio, useStudio } from "@/lib/perfume/store";
+import { useGo, useScreen } from "./navigation";
 import { nameFocused, nameInputId } from "./notices";
 import { stageLight, takeOff, type Scene } from "./scene";
 
@@ -149,8 +149,8 @@ export function Label({ name }: { name: string }) {
 
 function NameField() {
   const { draft } = useStudio();
-  const router = useRouter();
-  const path = usePathname();
+  const go = useGo();
+  const { path } = useScreen();
 
   return (
     <div className="label edit" style={sized(draft.name)}>
@@ -168,7 +168,7 @@ function NameField() {
         onKeyDown={(event) => {
           if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
           event.currentTarget.blur();
-          if (path === "/") router.push("/make");
+          if (path === "/") go.to("/make");
         }}
       />
     </div>

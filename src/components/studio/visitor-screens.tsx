@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
 import { EMPTY, liquidOf } from "@/lib/bottle/colour";
 import { QUIZ } from "@/lib/perfume/catalog";
 import { report } from "@/lib/perfume/client-api";
 import type { Perfume } from "@/lib/perfume/model";
 import { notesOfMood, type QuizMood } from "@/lib/scent-quiz/result";
+import { ScreenLink } from "./navigation";
 import { NoteList } from "./note-list";
 import { useScene } from "./scene";
 import { HelpCard, MixSentence } from "./shared";
@@ -14,7 +14,7 @@ import { TopBar } from "./shell";
 
 const Begin = () => (
   <div className="go">
-    <Link className="btn" href="/make">مال خودم رو بسازم</Link>
+    <ScreenLink className="btn" href="/make">مال خودم رو بسازم</ScreenLink>
     <HelpCard />
   </div>
 );
@@ -54,7 +54,7 @@ export function MoodScreen({ mood }: { mood: QuizMood }) {
           <h1 tabIndex={-1}>{mood.title}</h1>
           <p className="txt">{mood.text}</p>
           <NoteList notes={notes} />
-          <Link className="btn big" href="/quiz">آزمون خودم رو بدم</Link>
+          <ScreenLink className="btn big" href="/quiz">آزمون خودم رو بدم</ScreenLink>
         </div>
       </main>
     </>
