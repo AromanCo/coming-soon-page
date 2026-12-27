@@ -195,6 +195,19 @@ an empty data directory. A failed initialization can leave a partially
 initialized volume. Repair the bootstrap before retrying or reset the new
 volume only after explicitly confirming that it is the disposable AFRA volume.
 
+## Update the site
+
+After the first installation, this is the whole update. It takes the newest
+`main`, builds while the old site stays up, makes an encrypted backup, switches,
+checks `aroman.ir` and removes the old images:
+
+```bash
+bash /root/dev/aroman/coming-soon-page/scripts/afra-update.sh
+```
+
+It ends with `DONE` and the Git SHA. `STOPPED` before step 4 leaves the old site
+untouched.
+
 ## Backups
 
 Run this once as root, while the site is running. It creates
