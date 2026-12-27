@@ -253,8 +253,8 @@ stack with separate image/container selection. Check `docker compose ls` and
 | DATABASE_SSL | Provider-dependent | Set to true when PostgreSQL requires TLS |
 | DATABASE_SSL_REJECT_UNAUTHORIZED | Provider-dependent | Keep true; set false only when the provider explicitly requires it |
 | WAITLIST_HASH_SECRET | Waitlist | Long random secret used to HMAC network identifiers for abuse prevention |
-| NEXT_PUBLIC_INSTAGRAM_URL | Optional | Official HTTPS Instagram profile URL; hidden when empty or invalid |
-| NEXT_PUBLIC_TELEGRAM_URL | Optional | Official HTTPS Telegram channel URL; hidden when empty or invalid |
+| NEXT_PUBLIC_INSTAGRAM_URL | Optional | Replaces the official Instagram address in `social-links.tsx`; hidden when invalid |
+| NEXT_PUBLIC_TELEGRAM_URL | Optional | Replaces the official Telegram address in `social-links.tsx`; hidden when invalid |
 | NEXT_PUBLIC_LINKEDIN_URL | Optional | Official HTTPS LinkedIn URL; hidden when empty or invalid |
 | NEXT_PUBLIC_PRIVACY_EMAIL | Production | Public address for data access/deletion requests |
 | WEB_PORT | Docker | Configurable host port mapped to container port 3000 |

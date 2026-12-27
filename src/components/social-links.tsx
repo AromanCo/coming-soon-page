@@ -13,17 +13,18 @@ const allowedHostsByNetwork: Record<SocialNetwork, readonly string[]> = {
   linkedin: ["linkedin.com", "www.linkedin.com"],
 };
 
+/** The official pages. A setting with the same name replaces its address. */
 const socialLinkConfigs: readonly SocialLinkConfig[] = [
   {
     network: "instagram",
     label: "اینستاگرام",
-    url: process.env.NEXT_PUBLIC_INSTAGRAM_URL,
+    url: process.env.NEXT_PUBLIC_INSTAGRAM_URL || "https://www.instagram.com/aroman_studio",
     allowedHosts: allowedHostsByNetwork.instagram,
   },
   {
     network: "telegram",
     label: "تلگرام",
-    url: process.env.NEXT_PUBLIC_TELEGRAM_URL,
+    url: process.env.NEXT_PUBLIC_TELEGRAM_URL || "https://t.me/aroman_perfume",
     allowedHosts: allowedHostsByNetwork.telegram,
   },
   {

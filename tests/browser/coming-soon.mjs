@@ -204,6 +204,17 @@ test("home to card: name, notes, amounts, phone, both downloads", async () => {
   assert.deepEqual([...page.problems, ...friend.problems], []);
 });
 
+test("the footer leads to Instagram, Telegram and privacy", async () => {
+  const page = await visit("/", { width: 320, height: 568 });
+  const links = await page.locator("footer a").evaluateAll((all) => all.map((a) => [a.textContent, a.href]));
+  assert.deepEqual(links, [
+    ["اینستاگرام", "https://www.instagram.com/aroman_studio"],
+    ["تلگرام", "https://t.me/aroman_perfume"],
+    ["حریم خصوصی", `${BASE}/privacy`],
+  ]);
+  assert.deepEqual(page.problems, []);
+});
+
 test("a saved perfume changes without asking for the number again", async () => {
   const page = await visit("/make");
   await keepNew(page);
