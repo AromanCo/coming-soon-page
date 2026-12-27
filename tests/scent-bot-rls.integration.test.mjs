@@ -50,6 +50,8 @@ test("Scent Companion provider row isolation with independent PostgreSQL logins"
       "006_bound_bot_delivery_retries.sql",
       "007_bounded_bot_control_queue_metrics.sql",
       "008_isolate_bot_provider_rows.sql",
+      // The runtime grants applied after this test name its tables and functions.
+      "009_create_coming_soon_perfumes.sql",
     ]) {
       const sql = await readFile(`db/migrations/${migration}`, "utf8");
       await admin.query(sql);
